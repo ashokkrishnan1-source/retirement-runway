@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'prism', 'index.html'), 'utf8');
 const eng = html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
-const E = new Function(eng + '\nreturn {CONTROLS,FIELDS,VERIFIED,LENS,LISTS,MINING,normHeader,parseCSV,toNumber,toDate,mapTable,derive,strengthOf,annuity,impliedGrowth,bucketOf,laneOf,rankGroup,run,memberships,gradeOf,saleOf,moonOf,judge,daysBetween,median,cardStep,cardStats,slipOf,slipState,crowd,changes,dividendOf,SIGNS,KINDS,KIND_OF,kindOf,signNow,signAgo,signsFor,signKeys,monthsBack,trackStep,signSeries,signCompare,readSign,signFromFile,readOwn,ownYearKey,signTally,signsRead,A_TESTS,L_TESTS,gradeLender,RUN_MEASURES,runFig,debtFig,peerKey,peerGroups,standing,rivalsOf,runRead,cashUse,paidOut,ownersRead,cautiousGrowth,needsAt,earnAt,priceLadder,priceStand,forecastRead};')();
+const E = new Function(eng + '\nreturn {CONTROLS,FIELDS,VERIFIED,LENS,LISTS,MINING,normHeader,parseCSV,toNumber,toDate,mapTable,derive,strengthOf,annuity,impliedGrowth,bucketOf,laneOf,rankGroup,run,memberships,gradeOf,saleOf,moonOf,judge,daysBetween,median,cardStep,cardStats,slipOf,slipState,crowd,changes,dividendOf,SIGNS,KINDS,KIND_OF,kindOf,signNow,signAgo,signsFor,signKeys,monthsBack,trackStep,signSeries,signCompare,readSign,signFromFile,readOwn,ownYearKey,signTally,signsRead,A_TESTS,L_TESTS,gradeLender,RUN_MEASURES,runFig,debtFig,peerKey,peerGroups,standing,rivalsOf,runRead,cashUse,paidOut,ownersRead,cautiousGrowth,needsAt,earnAt,priceLadder,priceStand,forecastRead,P_TESTS,premOf,trendRead,entryRead,putSums};')();
 let pass = 0, fail = 0;
 const check = (name, actual, expected, tol) => {
   const ok = typeof expected === 'number' ? Math.abs(actual - expected) <= (tol == null ? 1e-6 : tol) : JSON.stringify(actual) === JSON.stringify(expected);
@@ -54,7 +54,7 @@ check('date: text date', E.toDate('2026-11-04'), '2026-11-04');
 }
 
 console.log('--- The provider\'s full download ---');
-// The headings of the 104 columns Prism reads, spelled as the provider's full download (336 columns, 2026-11-20) spells
+// The headings of the 112 columns Prism reads, spelled as the provider's full download (336 columns, 2026-11-20) spells
 // them. Headings only: the values below are invented.
 { const FULL = ['Symbol', 'Company Name', 'Sector', 'Industry', 'Stock Price', 'Market Cap', 'Avg. Volume', 'Revenue', 'PE Ratio', 'EV/EBITDA',
     'Debt / EBITDA', 'Total Cash', 'Total Debt', 'Net Cash', 'FCF Yield', 'ROIC', 'Rev. Growth', 'FCF Growth', 'Shares Ch. (YoY)', 'Return 1Y',
@@ -67,14 +67,15 @@ console.log('--- The provider\'s full download ---');
     'Rev / Employee', 'Empl. Growth', 'FCF / Share', 'GP Growth', 'Asset Turnover', 'Inv. Turnover', 'BV / Share', 'EPS', 'ROE (5Y)', 'Last Report Date', 'Last Earnings',
     'ROA', 'Equity', 'Assets', 'CapEx', 'Investing CF', 'Debt Growth (YoY)', 'Goodwill', '10K Date',
     '52W Low', '52W Low Date', '52W High', '52W High Date', '50 MA', '200 MA', 'Rev Gr. This Y', 'EPS Gr. This Y', 'EPS Gr. Next Y',
-    'Tax Rate', 'OpInc Growth (Q)'];
+    'Tax Rate', 'OpInc Growth (Q)', 'Beta (5Y)', 'Beta (2Y)', 'Beta (1Y)', 'Current Ratio', 'Debt / Equity', 'RSI', 'Return 3M', 'Return 6M'];
   // look-alike headings that are also in the download and must not be mistaken for the ones above
-  const DECOYS = ['Shares Ch. (QoQ)', 'FCF Growth 3Y', 'EPS Growth 3Y', 'Rev. Growth (QoQ)', 'OpInc Growth 3Y', 'EPS Growth (QoQ)', 'Return 3M', 'PE (3Y)', 'Short % Shares', 'FCF / EV', 'ND / Equity', '200MA Chg %', 'Rev Gr. Next Q', 'Earnings Date',
+  const DECOYS = ['Shares Ch. (QoQ)', 'FCF Growth 3Y', 'EPS Growth 3Y', 'Rev. Growth (QoQ)', 'OpInc Growth 3Y', 'EPS Growth (QoQ)', 'Return 3Y', 'PE (3Y)', 'Short % Shares', 'FCF / EV', 'ND / Equity', '200MA Chg %', 'Rev Gr. Next Q', 'Earnings Date',
     'Div. Growth 3Y', 'Div. Growth 5Y', 'Div. Growth 10Y', 'Payout Ratio', 'Payment Date', 'Last Div.', 'Shareh. Yield',
     'Prof / Employee', 'Empl. Change', 'Employees', 'FCF Growth (Q)', 'GP Growth 3Y', 'GP Growth (Q)', 'WC Turnover', 'TBV / Share', 'EPS Growth (Qtrs)', 'Est. EPS', 'ROA (5Y)', 'Earnings Time',
-    'Debt Growth (QoQ)', 'Debt Growth (3Y)', 'Financing CF', 'LT Assets', 'Curr. Assets', 'Debt / Equity', 'ROCE', 'TBV',
+    'Debt Growth (QoQ)', 'Debt Growth (3Y)', 'Financing CF', 'LT Assets', 'Curr. Assets', 'ND / FCF', 'ROCE', 'TBV',
     '52W Low Chg', 'ATH', 'ATH Date', 'ATL', '20 MA', '150 MA', '50vs200 MA', '20MA Chg %', 'Rev Gr. Next 3Y', 'Rev Gr. This Q', 'EPS Gr. Next 3Y', 'EPS Gr. Next Q', 'EPS Gr. This Q', 'Est. Rev. Growth', 'Est. EPS Growth',
-    'Income Tax', 'Tax / Revenue', 'Pretax Margin', 'OpInc Growth 5Y'];
+    'Income Tax', 'Tax / Revenue', 'Pretax Margin', 'OpInc Growth 5Y',
+    'RSI (W)', 'RSI (M)', 'Quick Ratio', 'Debt / FCF', 'Return YTD', 'Return 5Y', 'Sharpe', 'Rel. Volume', 'Short Ratio', 'Pos. Range'];
   const row = FULL.map(() => ''), set = (h, v) => { row[FULL.indexOf(h)] = v; };
   set('Symbol', 'zzz.x'); set('Stock Price', '40'); set('Market Cap', '2000000000'); set('FCF Yield', '9.00%'); set('FCF', '100000000'); set('ROIC', '12.50%');
   set('Shares Ch. (YoY)', '-0.21%'); set('CIK Code', '0000123456'); set('Price Date', '2026-11-19'); set('Ent. Value', '2500000000'); set('Int. Cov.', '-4.5');
@@ -85,6 +86,7 @@ console.log('--- The provider\'s full download ---');
   set('ROA', '1.25%'); set('Equity', '900'); set('Assets', '10000'); set('CapEx', '-200'); set('Investing CF', '-500'); set('Debt Growth (YoY)', '10.00%'); set('Goodwill', '300'); set('10K Date', '2026-02-13');
   set('52W Low', '31.5'); set('52W Low Date', '2026-10-29'); set('52W High', '44.88'); set('52W High Date', '2026-05-14'); set('50 MA', '41.745'); set('200 MA', '38.2'); set('Rev Gr. This Y', '12.50%'); set('EPS Gr. This Y', '145.25%'); set('EPS Gr. Next Y', '-8.75%');
   set('Tax Rate', '-6.50%'); set('OpInc Growth (Q)', '-18.25%');
+  set('Beta (5Y)', '2.25'); set('Beta (2Y)', '1.9'); set('Beta (1Y)', '1.6'); set('Current Ratio', '12.5'); set('Debt / Equity', '0.065'); set('RSI', '31.4'); set('Return 3M', '-41.50%'); set('Return 6M', '-52.25%');
   const m = E.mapTable(FULL.concat(DECOYS), [row.concat(DECOYS.map(() => '99'))]), r = m.rows[0];
   check('full download: every column Prism reads is found', Object.keys(m.report.found).length, E.FIELDS.length);
   check('full download: none missing', m.report.missing, []);
@@ -103,7 +105,8 @@ console.log('--- The provider\'s full download ---');
   check('full download: the columns behind a bank\'s tests and the use of cash', [r.roa, r.equity, r.assets, r.capex, r.invcf, Math.round(r.debtg * 1e6) / 1e6, r.goodwill, r.tenk], [0.0125, 900, 10000, -200, -500, 0.1, 300, '2026-02-13']);
   check('full download: where the price stands and what analysts expect', [r.low52, r.low52d, r.high52, r.high52d, r.ma50v, r.ma200v, Math.round(r.revgt * 1e6) / 1e6, Math.round(r.epsgt * 1e6) / 1e6, Math.round(r.epsgn * 1e6) / 1e6], [31.5, '2026-10-29', 44.88, '2026-05-14', 41.745, 38.2, 0.125, 1.4525, -0.0875]);
   check('full download: the tax rate and the latest quarter\'s operating profit', [Math.round(r.tax * 1e6) / 1e6, Math.round(r.oigq * 1e6) / 1e6], [-0.065, -0.1825]);
-  check('the engine reads 104 columns', E.FIELDS.length, 104);
+  check('full download: the columns of the premium desk', [r.beta5, r.beta2, r.beta1, r.cr, r.de, r.rsi, Math.round(r.ret3m * 1e6) / 1e6, Math.round(r.ret6m * 1e6) / 1e6], [2.25, 1.9, 1.6, 12.5, 0.065, 31.4, -0.415, -0.5225]);
+  check('the engine reads 112 columns', E.FIELDS.length, 112);
   // a spelling that is only a guess is reported as one: "Ticker" and "Enterprise Value" are not the provider's headings
   check('a guessed spelling is reported', E.mapTable(['Ticker', 'Enterprise Value'], [['x', '5']]).report.guessed, ['sym', 'ev']);
   // The yield is free cash flow over the whole company's market value: 100m / 2,000m = 5%, though the file's column says 9%
@@ -490,7 +493,7 @@ console.log('--- What each price counts on ---');
   const notes = Object.keys(RUNG).map(k => RUNG[k][0]).concat(LADCOL.map(c => c[0]), ['pricebox', 'x_myp', 'x_cash', 'x_fsales', 'x_feps', 'x_range', 'x_ma50', 'x_ma200', 'x_chg']);
   check('page: every line and column of the price box has its note', notes.filter(k => !new RegExp('\\n  ' + k + ': (b|\\(\\)) =>').test(ui)), []);
   check('page: and every one of those notes is used', ['x_fsales', 'x_feps', 'x_range', 'x_ma50', 'x_ma200', 'x_chg', 'x_myp', 'x_cash', 'pricebox'].filter(k => !new RegExp("(tipFor\\(r, |hbs?\\()'" + k + "'").test(ui)), []);
-  check('page: the reader\'s prices are kept, and saved in the encrypted copy', /myp: \{\}/.test(ui) && /myp: S\.myp/.test(ui) && /\['track', 'kind', 'own', 'rivals', 'myp'\]/.test(ui), true);
+  check('page: the reader\'s prices are kept, and saved in the encrypted copy', /myp: \{\}/.test(ui) && /myp: S\.myp/.test(ui) && /\['track', 'kind', 'own', 'rivals', 'myp'[,\]]/.test(ui), true);
   check('page: the box names no fair value and no price target', /fair value|price target|analysts' target/i.test(ui.slice(ui.indexOf('function priceBox'), ui.indexOf('/* ---------- research from the filings'))), false);
   check('page: Prism suggests no price or strike of its own', /Prism does not suggest a price or a strike/.test(ui), true);
 }
@@ -539,6 +542,107 @@ console.log('--- Take it to a chat ---');
   check('page: it can be copied or saved, and has its note', /data-briefcopy=/.test(ui) && /data-briefsave=/.test(ui) && /\n  chat: \(\) =>/.test(ui) && /hb\('chat'\)/.test(ui), true);
   check('page: the brief goes nowhere by itself (no fetch, no request, in the whole page script)', /\bfetch\(|XMLHttpRequest|sendBeacon|new WebSocket/.test(ui.replace(/\/\* VAULT:START[\s\S]*?VAULT:END \*\//, '')), false);
   check('page: the note says nothing checks what a chat says', /nothing checks what it says/.test(ui), true);
+}
+
+console.log('--- The premium desk ---');
+{ // Ten tests of a company to sell puts on for the premium. An invented company that passes each of them: $3 a share,
+  // worth $2 billion, 2 million shares a day, listed options, a beta of 2.8, bills covered 16 times, debt at 7% of the
+  // owners' money, 750 of cash after debt against 250 spent beyond its income in a year, share count up 10%.
+  const C = E.CONTROLS, ok = () => ({sym: 'SWNG', scored: true, price: 3, cap: 2e9, vol: 2e6, opt: 'Yes', beta5: 2.8, cr: 16, de: 0.07, netcash: 750, fcf: -250, sh: 0.10, industry: 'Auto Parts'});
+  const P = o => E.premOf(Object.assign(ok(), o), C), t = (k, o) => P(o).t[k];
+  check('desk: there are ten tests', E.P_TESTS, ['price', 'size', 'traded', 'options', 'swings', 'bills', 'debt', 'cash', 'shares', 'runway']);
+  check('desk: the invented company passes all ten', [P({}).yes, P({}).on, P({}).no, P({}).unk], [10, true, [], []]);
+  // 750 of cash after debt over 250 a year is 3 years
+  check('desk: its cash lasts three years', P({}).runway, 3);
+  check('price: $2 and $15 are in, $1.99 and $15.01 are out', [t('price', {price: 2}), t('price', {price: 15}), t('price', {price: 1.99}), t('price', {price: 15.01})], [true, true, false, false]);
+  check('size: $300 million and $15 billion are in, a dollar either side is out', [t('size', {cap: 3e8}), t('size', {cap: 15e9}), t('size', {cap: 3e8 - 1}), t('size', {cap: 15e9 + 1})], [true, true, false, false]);
+  check('traded: a million shares a day, not one fewer', [t('traded', {vol: 1e6}), t('traded', {vol: 999999})], [true, false]);
+  check('options: listed, not listed, not known', [t('options', {opt: 'Yes'}), t('options', {opt: 'No'}), t('options', {opt: null})], [true, false, null]);
+  check('swings: a beta of 1.5 passes, 1.49 does not', [t('swings', {beta5: 1.5}), t('swings', {beta5: 1.49})], [true, false]);
+  check('swings: with no five-year beta the two-year one is used, then the one-year', [P({beta5: null, beta2: 2.1, beta1: 0.9}).beta, P({beta5: null, beta2: null, beta1: 0.9}).beta, t('swings', {beta5: null, beta2: null, beta1: 0.9}), t('swings', {beta5: null})], [2.1, 0.9, false, null]);
+  check('bills: covered twice passes, 1.99 times does not', [t('bills', {cr: 2}), t('bills', {cr: 1.99})], [true, false]);
+  check('debt: 75% of the owners\' money passes, 76% does not, and owners\' money below zero does not', [t('debt', {de: 0.75}), t('debt', {de: 0.76}), t('debt', {de: -0.3})], [true, false, false]);
+  check('cash: more cash than debt is needed, not just as much', [t('cash', {netcash: 1}), t('cash', {netcash: 0}), t('cash', {netcash: -5})], [true, false, false]);
+  check('shares: 15% more shares passes, 16% does not', [t('shares', {sh: 0.15}), t('shares', {sh: 0.16})], [true, false]);
+  // 500 over 250 is exactly two years; 499 is a little under; a company that earns its own cash has no end date
+  check('runway: two years passes, a little under does not', [t('runway', {netcash: 500}), t('runway', {netcash: 499})], [true, false]);
+  check('runway: a company that earns its own cash passes, and is marked 99', [t('runway', {fcf: 10}), P({fcf: 10}).runway, P({fcf: 0}).runway], [true, 99, 99]);
+  check('runway: no cash after debt while spending is no runway at all', [P({netcash: -5}).runway, t('runway', {netcash: -5})], [0, false]);
+  check('runway: unknown without a cash-flow figure', [P({fcf: null}).runway, t('runway', {fcf: null})], [null, null]);
+  check('desk: a test the file cannot answer is not a pass', [P({cr: null}).on, P({cr: null}).yes, P({cr: null}).unk], [false, 9, ['bills']]);
+  check('desk: a company Prism does not score is not on it', [P({scored: false}).on, P({scored: false}).yes], [false, 10]);
+  check('desk: one miss is named', [P({sh: 0.3}).on, P({sh: 0.3}).no], [false, ['shares']]);
+  check('desk: an industry of single events is marked', [P({industry: 'Biotechnology'}).event, P({}).event], [true, false]);
+
+  // What one file says of the price. 10 against a 200-day average of 11 is 9.1% below it.
+  const tr = o => E.trendRead(o, C);
+  check('drift: up 10% in six months and 9% under its average is sideways', [tr({ret6m: 0.10, price: 10, ma200v: 11}).word, Math.round(tr({ret6m: 0.10, price: 10, ma200v: 11}).off * 1e4) / 1e4], ['sideways', -0.0909]);
+  check('drift: 25% and 20% are still sideways', tr({ret6m: -0.25, price: 8, ma200v: 10}).word, 'sideways');
+  check('drift: down 60% and half its average is sliding', tr({ret6m: -0.60, price: 3, ma200v: 6}).word, 'sliding');
+  check('drift: up 50% and above its average is climbing', tr({ret6m: 0.5, price: 12, ma200v: 10}).word, 'climbing');
+  check('drift: up over six months but under its average gets no word', tr({ret6m: 0.5, price: 9, ma200v: 10}).word, null);
+  check('drift: down 30% but only 10% under its average gets no word', tr({ret6m: -0.3, price: 9, ma200v: 10}).word, null);
+  check('drift: a missing figure gets no word', [tr({ret6m: null, price: 9, ma200v: 10}).word, tr({ret6m: 0.1, price: 9, ma200v: null}).word], [null, null]);
+
+  // The low end. A price of 3 between a low of 2 and a high of 6 is a quarter of the way up.
+  const en = (o, rng) => E.entryRead(Object.assign({price: 3, low52: 2, high52: 6, rsi: 30, ret1w: -0.10, short: 0.21}, o), C, rng);
+  check('low end: a quarter of the way up the year\'s range, a weak RSI and a quiet week', [en({}).pos, en({}).own, en({}).c, en({}).ready], [0.25, false, {low: true, rsi: true, week: true}, true]);
+  check('low end: 30% of the way up is not low', [Math.round(en({price: 3.2}).pos * 100) / 100, en({price: 3.2}).c.low, en({price: 3.2}).ready], [0.3, false, false]);
+  // the reader's own range, 2.50 to 5: a price of 3 is a fifth of the way up; 2.40 is under the floor
+  check('low end: the reader\'s own range is used when there is one', [en({}, [2.5, 5]).own, en({}, [2.5, 5]).pos, en({}, [2.5, 5]).lo, en({}, [2.5, 5]).hi], [true, 0.2, 2.5, 5]);
+  check('low end: a price under the reader\'s floor has broken the range, and is not "low"', [en({price: 2.4}, [2.5, 5]).broke, en({price: 2.4}, [2.5, 5]).c.low, en({price: 2.4}, [2.5, 5]).ready], [true, false, false]);
+  check('low end: a range with its top under its floor is not a range', [en({}, [5, 2.5]).own, en({}, [0, 5]).own, en({}, null).own], [false, false, false]);
+  check('low end: an RSI of 25 to 45', [en({rsi: 25}).c.rsi, en({rsi: 45}).c.rsi, en({rsi: 24}).c.rsi, en({rsi: 46}).c.rsi, en({rsi: null}).c.rsi], [true, true, false, false, null]);
+  check('low end: a week between down 20% and up 5%', [en({ret1w: -0.20}).c.week, en({ret1w: 0.05}).c.week, en({ret1w: -0.21}).c.week, en({ret1w: 0.06}).c.week], [true, true, false, false]);
+  check('low end: short interest of 8% to 35% is noted, and is no condition', [en({}).shorted, en({short: 0.05}).shorted, en({short: null}).shorted, en({short: 0.5}).ready], [true, false, null, true]);
+  check('low end: no range in the file, no place in it', [en({low52: null}).pos, en({low52: null}).c.low, en({low52: null}).ready], [null, null, false]);
+
+  // The playbook's own worked example: a $2.50 strike, 10 cents of premium, 30 days, 10 contracts.
+  // 1,000 shares: $100 taken in, $2,500 set aside, 4% of it, 4% x 365 / 30 = 48.67% carried over a year,
+  // break-even $2.40, and $2,400 lost if the shares fall to nothing.
+  const pu = E.putSums(2.5, 0.10, 30, 10);
+  check('put: 10 contracts are 1,000 shares', pu.shares, 1000);
+  check('put: $100 taken in', pu.got, 100, 1e-9); check('put: $2,500 set aside', pu.cash, 2500, 1e-9);
+  check('put: the premium is 4% of the cash', pu.cycle, 0.04, 1e-12); check('put: 48.67% carried over a year', pu.year, 0.486667, 1e-6);
+  check('put: break-even at $2.40', pu.even, 2.40, 1e-9); check('put: $2,400 at most to lose', pu.worst, 2400, 1e-9);
+  check('put: no sums without a strike, a premium, days or contracts', [E.putSums(0, 0.1, 30, 1), E.putSums(2.5, null, 30, 1), E.putSums(2.5, 0.1, 0, 1), E.putSums(2.5, 0.1, 30, 0), E.putSums(2.5, 2.5, 30, 1)], [null, null, null, null, null]);
+  check('put: a premium of nothing is still a put', E.putSums(10, 0, 30, 1).cycle, 0);
+
+  // on the invented sector: the desk is its own list and moves nobody else
+  const T = '2026-11-12', add = (r, i) => Object.assign(r, {beta5: 2.5, beta2: 2, beta1: 1.8, cr: 5, de: 0.1, rsi: 30 + i % 20, ret3m: -0.1, ret6m: i % 2 ? -0.5 : 0.05, low52: r.price * 0.9, high52: r.price * 2, ma200v: r.price * (i % 2 ? 2 : 1), opt: 'Yes', vol: 5e6});
+  const plain = E.run(universe(), {}, {today: T}), rich = E.run(universe().map(add), {}, {today: T, ranges: {STAR: [1, 2]}});
+  const key = r => [r.sym, r.Q, r.V, r.P, r.T, r.g, r.n5, r.lists, r.grade, r.alist, r.onSale, r.moon, r.slipping, r.impg, r.ceiling, r.blocks, r.hold, r.flags];
+  check('desk: every company is scored, graded and listed the same with or without its columns', rich.rows.map(key), plain.rows.map(key));
+  const mp = E.memberships(plain.rows, ['Q', 'V', 'S', 'P', 'T']), mr = E.memberships(rich.rows, ['Q', 'V', 'S', 'P', 'T']);
+  check('desk: the other lists are the same', Object.keys(mp).filter(k => !['prem', 'ready', 'broke', 'put'].includes(k) && JSON.stringify(mp[k]) !== JSON.stringify(mr[k])), []);
+  check('desk: without its columns nobody is on it, and the file is known to lack them', [mp.prem, plain.can.prem, rich.can.prem], [[], false, true]);
+  check('desk: every row carries the three readings', rich.rows.every(r => r.prem && r.trend6 && r.entry), true);
+  check('desk: a company with a data warning is on no list of it', rich.rows.filter(r => r.hold && mr.prem.includes(r.sym)).map(r => r.sym), []);
+  check('desk: "low in its range" is kept only for companies on the desk', mr.ready.filter(s => !mr.prem.includes(s)), []);
+  check('desk: the reader\'s own range reaches the engine', [rich.rows.find(r => r.sym === 'STAR').entry.own, rich.rows.find(r => r.sym === 'F3').entry.own], [true, false]);
+
+  // countries the reader leaves out: set aside from every list, however the name is typed
+  const land = (r, i) => Object.assign(r, {country: i % 3 === 0 ? 'Atlantis' : 'United States'}), out = E.run(universe().map(land), {}, {today: T, excludeCountry: {atlantis: 1}}), inn = E.run(universe().map(land), {}, {today: T});
+  check('countries: a company based in a country left out is set aside', out.rows.filter(r => r.country === 'Atlantis').every(r => r.lane === 'excluded' && !r.scored && !r.alist && !r.prem.on), true);
+  check('countries: the others are untouched in their lane', out.rows.filter(r => r.country !== 'Atlantis').map(r => r.lane), inn.rows.filter(r => r.country !== 'Atlantis').map(r => r.lane));
+  check('countries: nothing is left out unless the reader says so', inn.rows.some(r => r.lane === 'excluded'), false);
+
+  // the page
+  const ui = html.slice(html.indexOf('</script>', html.indexOf('<script id="engine">')));
+  const body = ui.slice(ui.indexOf('function premBox(r) {'), ui.indexOf('function putPatch(sym) {'));
+  const lines = ui.slice(ui.indexOf('const PD = {'), ui.indexOf('const premShown')), whys = ui.slice(ui.indexOf('const PD_WHY = {'), ui.indexOf('P_TESTS.forEach(k => { HELP['));
+  check('page: each of the ten tests has its line and its note', E.P_TESTS.filter(k => !new RegExp('\\n  ' + k + ": \\['").test(lines) || !new RegExp('\\n  ' + k + ": \\['").test(whys)), []);
+  check('page: the notes of the ten tests are made for each of them', /P_TESTS\.forEach\(k => \{ HELP\['d_' \+ k\] = b =>/.test(ui), true);
+  const notes = ['premdesk', 'd_drift', 'd_six', 'd_off', 'd_low', 'd_pos', 'd_rsi', 'd_week', 'd_short', 'd_range', 'd_chain', 't_drift', 't_low', 't_floor', 't_event', 'putbox', 'u_got', 'u_cash', 'u_cycle', 'u_year', 'u_even', 'u_worst'];
+  check('page: every other line of the desk and of a put has its note', notes.filter(k => !new RegExp('\\n  ' + k + ': (b|\\(\\)) =>').test(ui)), []);
+  check('page: and every one of those notes is used', notes.filter(k => !new RegExp("'" + k + "'").test(ui.replace(new RegExp('\\n  ' + k + ': (b|\\(\\)) =>'), ''))), []);
+  check('page: the desk adds nothing up into a score', /\bscore\b|weighted|points out of/i.test(body), false);
+  check('page: Prism never suggests a strike, and says so in both boxes', (body.match(/never suggests a strike/g) || []).length >= 2, true);
+  check('page: the list says a range can break', /A range holds until it breaks, and one break can cost more than many premiums/.test(ui), true);
+  check('page: the yearly rate is said to be no forecast', /It is a way to compare puts, not what you will earn/.test(ui), true);
+  check('page: the reader\'s ranges, puts and countries are kept, and saved in the encrypted copy', /rng: \{\}, puts: \{\}, noCountry: ''/.test(ui) && /rng: S\.rng, puts: S\.puts, noCountry: S\.noCountry/.test(ui) && /\['track', 'kind', 'own', 'rivals', 'myp', 'rng', 'puts'\]/.test(ui), true);
+  check('page: no country is left out by Prism itself', /noCountry: ''/.test(ui) && !/excludeCountry: \{[a-z]/.test(ui), true);
+  check('page: the desk is its own entry of the Show menu, and of the scorecard and of what changed', /<option value="prem">Premium desk \(/.test(ui) && /prem: 'Premium desk'/.test(ui) && /\['prem', H\.prev\.can && H\.prev\.can\.prem\]/.test(ui), true);
 }
 
 console.log('--- Dividends ---');
@@ -1024,7 +1128,7 @@ console.log('--- The guide keeps step with the page ---');
   const sorts = Object.keys(new Function(ui.match(/const SORTS = \{[\s\S]*?\n\};/)[0] + '\nreturn SORTS;')());
   check('guide: the page has nine named lists', Object.keys(LI).length, 9);
   check('guide: the engine and the page agree on the named lists', Object.keys(LI).slice().sort(), E.LISTS.slice().sort());
-  const lists = ['sale', 'put', 'A', '', 'near', 'moon'].concat(Object.keys(LI)), parts = ['detail', 'vform', 'signs', 'run', 'owners', 'stand', 'price', 'chat'];
+  const lists = ['sale', 'put', 'A', '', 'near', 'moon', 'prem'].concat(Object.keys(LI)), parts = ['detail', 'vform', 'signs', 'run', 'owners', 'stand', 'price', 'chat', 'prem', 'put'];
   const gos = all(/<a\b[^>]*\bdata-go='([^']+)'[^>]*>([\s\S]*?)<\/a>/g, guide).map(x => [JSON.parse(x[1]), plain(x[2])]);
   const bad = gos.filter(([g]) => (g.list !== undefined && !lists.includes(g.list)) || (g.sort !== undefined && !sorts.includes(g.sort)) || (g.open !== undefined && g.open !== 'first') ||
     (g.box !== undefined && g.box !== 'self') || !g.el || !(parts.includes(g.el) || html.includes('id="' + g.el + '"')) || (parts.includes(g.el) && g.open !== 'first'));
@@ -1033,7 +1137,7 @@ console.log('--- The guide keeps step with the page ---');
   check('guide: every "Show me" link names a real list, order and part of the page', bad, []);
   const unlisted = Object.keys(LI).filter(k => !gos.some(([g, t]) => g.list === k && t === LI[k][0]));
   check('guide: every named list is in the guide under its own name', unlisted, []);
-  const menu = ['A-list on sale', 'Put desk', 'The whole A-list', 'Yes to all five questions', 'Near misses: one question short', 'Moonshots'];
+  const menu = ['A-list on sale', 'Put desk', 'The whole A-list', 'Yes to all five questions', 'Near misses: one question short', 'Moonshots', 'Premium desk'];
   check('guide: the other lists of the Show menu are named', menu.filter(n => !names.includes(n) || !onPage(n)), []);
   const verdicts = new Function(ui.match(/const VERDICTS = \[[^\]]*\];/)[0] + '\nreturn VERDICTS;')();
   check('guide: all five verdicts are named', verdicts.filter(v => !names.includes(v)), []);

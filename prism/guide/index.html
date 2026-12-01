@@ -293,6 +293,29 @@ dl.words dd{margin:2px 0 0;color:var(--fg2)}
         </div>
       </details>
 
+      <details class="lesson" id="premium">
+        <summary><span class="t"><span class="q">Which could I sell puts on just for the premium?</span><span class="where">Premium desk · Your range · A put on it: the sums</span></span></summary>
+        <div class="body">
+          <p>The put desk is for companies you would be glad to own. The premium desk is the opposite trade. You sell a put well under the price of a share that swings hard, keep the premium, and hope never to be handed the shares. It works while the price keeps moving between a floor and a top.</p>
+          <ol class="steps">
+            <li><span>Under <b class="k s">Show</b>, choose <b class="k s">Premium desk</b>. Each company on it passes ten tests: it swings, it trades heavily, it has listed options, and it has the cash to last. Whether the business is any good plays no part.</span></li>
+            <li><span>Read the tag in each row. <b class="k s">Going sideways</b> is the pattern to look for. <b class="k s">Sliding</b> means the price has been falling for months: stay away. <b class="k s">Climbing</b> means no range has formed. <b class="k s">One-event risk</b> marks an industry where one piece of news can move the price a long way.</span></li>
+            <li><span>Open a company and tap <b class="k">Is it one for the premium desk?</b>. The ten tests are listed with the company's own figures. Tap a name for what it means.</span></li>
+            <li><span>Now open the company's chart, at your broker or anywhere else. Prism cannot see a chart. Look for a price that has turned up from the same level three times or more.</span></li>
+            <li><span>If you find one, type the two prices under <b class="k s">Your range</b>: the floor and the top. From then on each new file says where the price stands between them, and tags the row <b class="k s">Low in its range</b> when the conditions to act are met.</span></li>
+            <li><span>When you have a put in mind, tap <b class="k">A put on it: the sums</b>. Type the strike, the premium and the day it expires, from the option chain. Prism works out what the put pays on the cash you set aside, where you break even, and the most you can lose.</span></li>
+          </ol>
+          <ul class="points">
+            <li><span><b class="k s">Under your floor</b></span><span>The price has fallen below the floor you typed. This is the risk in the trade. Find out what changed before you sell another put.</span></li>
+            <li><span><b class="k">Before you sell a put</b></span><span>The things only an option chain shows: the days to expiry, how many contracts are open at your strike, and the gap between the buying and the selling price. The box lists them. Prism has no option prices and never suggests a strike.</span></li>
+            <li><span><b class="k s">Carried over a year</b></span><span>The premium stretched to a yearly rate. It supposes you could sell the same put again and again and never be assigned. Use it to compare one put with another, and for nothing else.</span></li>
+          </ul>
+          <p class="tip warn"><b>A range holds until it breaks.</b> These are speculative companies, and most of them lose money. One fall through the floor can cost more than many premiums, and a put far from the price can still be assigned. None of the marks has been tested.</p>
+          <p class="tip"><b>No score.</b> Prism lists what it found, test by test, and does not add the tests up. Three things that matter here are in no file: the chart, the option chain and the people who run the company.</p>
+          <div class="go"><a class="btn" data-go='{"list":"prem","el":"tblTitle"}' href="#">Show me the desk →</a><a class="btn" data-go='{"list":"prem","open":"first","el":"prem"}' href="#">Show me a company →</a></div>
+        </div>
+      </details>
+
       <details class="lesson" id="five">
         <summary><span class="t"><span class="q">What is cheap and out of favor?</span><span class="where">The five questions · Near misses</span></span></summary>
         <div class="body">
@@ -634,7 +657,7 @@ dl.words dd{margin:2px 0 0;color:var(--fg2)}
           <ul class="points">
             <li><b class="k s">More options</b>, above the rows, holds <b class="k s">Company size</b>, <b class="k s">Find in this list</b>, the boxes for data warnings and rejected companies, and <b class="k s">The five questions</b>. Its heading tells you when a setting is not the usual one.</li>
             <li><b class="k s">Settings</b>, near the bottom, holds the pass marks. They are starting points, not tested rules. Change one and every list updates. <b class="k">Back to the starting values</b> undoes your changes.</li>
-            <li><b class="k">Leave out mining and coal companies</b> and <b class="k s">Symbols to leave out</b> remove companies you never want to see.</li>
+            <li><b class="k">Leave out mining and coal companies</b>, <b class="k s">Symbols to leave out</b> and <b class="k s">Countries to leave out</b> remove companies you never want to see, from every list.</li>
             <li><b class="k">How this works, and its limits</b> explains every test in full, and what the figures can't show. Read it once.</li>
           </ul>
           <p class="tip"><b>Good to know.</b> <b class="k">Hide companies with data warnings</b> is ticked to start with. A figure that looks too good is usually a one-off or an error, so those rows stay hidden until you untick it.</p>
@@ -706,6 +729,9 @@ dl.words dd{margin:2px 0 0;color:var(--fg2)}
             <div><dt>Cyclical</dt><dd>An industry whose profits swing with the economy or a commodity price, so one good year can flatter it.</dd></div>
             <div><dt>Data warning</dt><dd>A figure that looks too good to be true. It is usually a one-off or an error.</dd></div>
             <div><dt>Ex-dividend date</dt><dd>The date from which a buyer of the share no longer gets the next dividend. Whoever owns the share the day before does. Prism shows the date once the company has declared it, and does not guess before then.</dd></div>
+            <div><dt>Beta</dt><dd>How hard a share swings against the market. At two, it has tended to move twice as far as the market, up and down.</dd></div>
+            <div><dt>RSI</dt><dd>A figure from nought to a hundred that sets a share's recent rises against its recent falls. Low means it has been sold hard, high that it has been bought hard.</dd></div>
+            <div><dt>Assigned</dt><dd>What happens to the seller of a put when its buyer uses it: the seller must buy the shares at the strike, whatever they are worth by then.</dd></div>
             <div><dt>Cash-secured put</dt><dd>A promise to buy shares at a set price, the strike, up to a set date, the expiry, in return for a payment now. You keep the cash to pay for them set aside. If the price ends below the strike, the shares are assigned to you.</dd></div>
             <div><dt>Verdict</dt><dd>Your own decision about a company, kept from file to file.</dd></div>
             <div><dt>Annual report</dt><dd>The account of its year that a company must file with the regulator. In it the company says what it does, who it competes with and what worries it.</dd></div>

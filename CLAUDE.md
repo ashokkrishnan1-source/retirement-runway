@@ -15,7 +15,7 @@ no AI behind it; every number is computed in the browser by the engine in `index
 | `tools/cheatsheet.js`, `tools/cheatsheet.css` | Builds Prism's two-page cheat sheet as a PDF (see "The cheat sheet" under Prism). Not part of the checks or the workflow. |
 | `tools/guide-pdf.js`, `tools/guide-print.css` | Prints a guide as a PDF, from the guide's own lessons (see "A guide on paper" under "The guides"). Not part of the checks or the workflow. |
 | `tests/check-rules.js` | Checks against hand-worked answers, a scan for typed-in rule figures, checks that the guide names only what is on the page, and checks that every line of the answers has its note (125 in all). Run `node tests/check-rules.js` after any change to the engine, the rules, or a name on the page. |
-| `tests/check-prism.js` | Prism's engine checks on invented companies, and checks that Prism's guide names only what is on the page, and checks of the research tools (601 in all). Run `node tests/check-prism.js` after any change to Prism's engine or to a name on its page. |
+| `tests/check-prism.js` | Prism's engine checks on invented companies, and checks that Prism's guide names only what is on the page, and checks of the research tools (669 in all). Run `node tests/check-prism.js` after any change to Prism's engine or to a name on its page. |
 
 Inside `index.html`:
 - `<script id="engine">` holds all calculations: the `RULES` block (every tax and Social Security
@@ -158,8 +158,8 @@ tutorial. He then asked for a similar one for Prism, and said Open This First's 
     first lesson tells a reader who already has numbers to press Show example, which keeps them (see the section
     above).
   - Prism: look around with the made-up companies, load your own file, read a row; the A-list, on sale (with
-    holding up or slipping), the entry ceiling, what a price is counting on (added 2026-11-28), the put desk, the
-    five questions, the nine named lists, moonshots,
+    holding up or slipping), the entry ceiling, what a price is counting on (added 2026-11-28), the put desk,
+    selling puts for the premium (the premium desk, added 2026-12-01), the five questions, the nine named lists, moonshots,
     whether the management is any good, what its filings say, how to dig further with an AI chat (added
     2026-11-28), why a company isn't listed; then "A company's page,
     line by line" (what each of the six tests asks, the lines of "Is the price low?" and "Is the business
@@ -185,9 +185,10 @@ tutorial. He then asked for a similar one for Prism, and said Open This First's 
   calculator and the id of a part of the page. Prism: `{"list", "sort", "open", "el", "box"}`: a list of the Show
   menu (`""` is the five-question list, `"near"` the near misses), an order, `"open":"first"` to open the first
   company, and a part of the page (`"detail"` and `"vform"` are the opened company's detail and its verdict form;
-  `"chat"`, `"price"`, `"signs"`, `"run"`, `"owners"` and `"stand"` are its boxes "Take it to a chat", "What is the
-  price counting on?", "Is the business winning?", "How well is it run?", "How does it treat its owners?" and, when
-  research is loaded, "Where does it stand?";
+  `"chat"`, `"price"`, `"prem"`, `"put"`, `"signs"`, `"run"`, `"owners"` and `"stand"` are its boxes "Take it to a
+  chat", "What is the price counting on?", "Is it one for the premium desk?", "A put on it: the sums", "Is the
+  business winning?", "How well is it run?", "How does it treat its owners?" and, when research is loaded, "Where
+  does it stand?";
   `"box":"self"` outlines the part itself and not the panel around it). Any may be left out. On a tap the guide
   writes this as a note in `localStorage` key `ftol-show`, with the tool's name. The tool reads its own note once
   as it loads (`ftolShow`, while it is under a minute old), sets its view, and calls `ftolSpot`, which opens any
@@ -235,7 +236,7 @@ format as the other tools; no AI, no live data.
 
 - **Never commit screener data or results from the owner's data.** The download is licensed to the owner. The
   built-in example is generated in the page (`exampleData`): invented companies whose symbols end in `.X`.
-  `tests/check-prism.js` (601 checks) also uses invented companies. `.gitignore` blocks `*.csv`, `*.xlsx`, `*.tsv`.
+  `tests/check-prism.js` (669 checks) also uses invented companies. `.gitignore` blocks `*.csv`, `*.xlsx`, `*.tsv`.
 - **It lists companies to research. It never recommends.** Keep that wording, and keep "not advice" in view.
 - `<script id="engine">` is pure (no page references; the test asserts it). Main pieces: `FIELDS` (columns and
   header spellings), `mapTable`, `run` (lanes, share classes, sector percentiles, the five questions, blocks, data
@@ -246,7 +247,7 @@ format as the other tools; no AI, no live data.
   sentence, and a "Show" menu. The page opens on "A-list on sale" (the owner asked for this on 2026-11-20); a file
   without the A-list columns falls back to the five-question list. The menu groups are: businesses worth owning
   (A-list on sale, put desk, the whole A-list), cheap and out of favor (yes to all five, near misses), long shots
-  (moonshots), and the nine named lists. Rows say what was found in words, differently for each view (`found`);
+  (moonshots, the premium desk), and the nine named lists. Rows say what was found in words, differently for each view (`found`);
   the Q/V/S/P/T letters and ranks appear only in a row's detail. "Order" sits beside "Show" (the owner asked how
   to sort by the entry ceiling on 2026-11-20; it had been hidden), and the two share one row even on a phone.
   Company size, find, the question toggles and the tally sit in the collapsed "More options", whose summary line
@@ -572,17 +573,19 @@ format as the other tools; no AI, no live data.
   if he is assigned and doesn't want to hold. The record for that: Act while a put is open (strike and expiry
   under "Entry", the expiry as "Review by", which turns into a Due mark), then Own once assigned, with any call
   noted the same way. The verdict form says so, and "Your verdicts" shows the review date and entry first. The
-  five verdict names come from his case-notes headings: don't add trade types as verdicts. Separate strike and
-  expiry boxes, with each file showing the distance from the strike, were offered and are not built.
+  five verdict names come from his case-notes headings: don't add trade types as verdicts. Since 2026-12-01 a
+  company with listed options has "A put on it: the sums" (see the premium desk), which keeps a strike, a premium
+  and an expiry for the company and sets the strike against each new price. It is not tied to the verdict.
 - `CONTROLS` are editable starting points, none tested against later returns: say so wherever results are shown.
-- `FIELDS`: the first spelling of each of the 104 columns was checked against the owner's real downloads (a
-  20-column file dated 2026-11-04 and the full 336-column file dated 2026-11-20); a check holds the 104 headings.
+- `FIELDS`: the first spelling of each of the 112 columns was checked against the owner's real downloads (a
+  20-column file dated 2026-11-04 and the full 336-column file dated 2026-11-20); a check holds the 112 headings.
   Twenty-seven were added on 2026-11-24: eight dividend columns, eleven for the signs, and eight for the
   banks' tests, the record against rivals and the use of cash. Nine more on 2026-11-28, for "What is the price
   counting on?": the year's low and high with their dates, the 50- and 200-day averages, and analysts' forecasts
   for this financial year (sales, profit per share) and the next (profit per share; next year's sales was read
   already). Two more the same day, for the two cautions: the tax rate, and the latest quarter's growth in
-  operating profit.
+  operating profit. Eight on 2026-12-01, for the premium desk: beta over five, two and one years, the current
+  ratio, debt to equity, the RSI, and the change over three and six months.
   Later spellings are guesses for other files, and a match on one is reported on the page as "matched by name
   only". What the full file taught us, so nobody has to find it twice:
   - Statement figures are already in US dollars, whatever currency the company reports in.
@@ -606,14 +609,15 @@ format as the other tools; no AI, no live data.
   It holds headings only, never figures, so the owner can send it when asking for more columns to be read.
 - State: `localStorage` key `prism-v1` (settings, verdicts, A-list choices, the scorecard, last two list
   memberships, the three parts of the signs: `track`, `kind`, `own`, `rivals`, his own choice of companies to
-  set a company beside, `myp`, the prices of his own for a company, and `queue` with `qd`, the companies waiting to be read; `v: 2` marks state saved since the A-list
+  set a company beside, `myp`, the prices of his own for a company, `rng`, his own range for a company on the premium
+  desk, `puts`, a put he is weighing, `noCountry`, the countries he leaves out, and `queue` with `qd`, the companies waiting to be read; `v: 2` marks state saved since the A-list
   became the opening view); IndexedDB `prism` keeps the last file in that browser only, and the research with the
   mark of each brief that came from the store (`RESEARCH.at`); `ftol-summary-prism` feeds the home page. The vault copy holds the same things except the file: the scorecard carries entry prices and the
   last prices of the large companies, and the record of signs a few figures per report for the A-list and the
   followed companies. On the owner's file the saved state is about 90 KB on the first day (the scorecard is two
   thirds of it) and the record of signs grows to about 50 KB.
 - The built-in example carries made-up values for the newer columns too. Each batch of columns has its own random
-  stream (seven so far), so every earlier figure stays as it was. It includes a few young fast growers so the
+  stream (eight so far), so every earlier figure stays as it was. It includes a few young fast growers so the
   moonshot list has something to show, and a made-up record of five earlier reports for every company
   (`DATA.track`, built by running the real `trackStep` on made-up earlier figures), so the signs have a history to
   show. Adding an operating margin moved one company off one named list; the main lists did not change.
@@ -637,8 +641,8 @@ format as the other tools; no AI, no live data.
 - Not built yet (ask the owner): scoring property companies (the figure they are judged on, funds from
   operations, is an empty column in the download), asking banks the five questions, ten-year divergence, adjusting for
   share splits (the scorecard drops a split company instead), the owner's industry and override maps. (The "copy a
-  research brief" button of his requirements is built: see "Take it to a chat".) Offered on 2026-11-20 and not chosen then: put arithmetic (he types strike, expiry and
-  premium; Prism works out the return on cash, the breakeven and what it assumes), a one-line market thermometer
+  research brief" button of his requirements is built: see "Take it to a chat". Put arithmetic, offered on 2026-11-20,
+  is built too: see the premium desk.) Offered on 2026-11-20 and not chosen then: a one-line market thermometer
   (share of the A-list on sale, tracked across files), and a "heavily shorted" caution tag.
 - **What is the price counting on? (`needsAt`, `earnAt`, `priceLadder`, `priceStand`, `forecastRead`; `priceBox`,
   `pricePatch`, `S.myp`).** On 2026-11-28, after reading two companies with the sheets (one he owns that is priced
@@ -742,6 +746,57 @@ format as the other tools; no AI, no live data.
     weak spot would change the mark of about 15 A-list companies, so it waits for his word.
   - Offered and not built: the reading's findings, where a company was read, added to its brief; a brief for a
     company he owns that asks what has changed since he bought.
+- **The premium desk (`premOf`, `trendRead`, `entryRead`, `putSums`; `premBox`, `putBox`, `PD`, `S.rng`, `S.puts`).**
+  On 2026-12-01 he brought a four-page playbook, made in a chat with another AI, and asked: "Can you add this as one
+  of the functionalities?" The background, in his words: he has "made decent money" on the options of one volatile
+  company, which "seems to cycle between" two prices, "and if done right you keep the premiums without assignments.
+  Intent is to set up a ... screener for something like this." It is a different trade from the rest of
+  Prism: he does not want to own these companies. The playbook has four parts, and each went a different way:
+  1. *A discovery screen* (ten filters). Built: the **Premium desk**, a list under "Long shots". A company is on it
+     when it passes ten tests (`P_TESTS`): share price and market value in a range, shares traded a day, listed
+     options, beta (five years, else two, else one), current ratio, debt to equity, more cash than debt, share-count
+     growth, and cash after debt for `pd_runway` years at today's spending. The last is Prism's own sum, from the
+     playbook's "survivability gates". The business is not judged, and the five-question blocks do not apply.
+  2. *Entry and risk* ("find oscillation, not deterioration"). Half built, and the page says which half. **A file
+     cannot show a range.** So: (a) `trendRead` says what one file can, from the six-month change and the price
+     against its 200-day average: "Going sideways", "Sliding", "Climbing", or nothing. It is a first sort, not a
+     count of turns. (b) He reads the chart and types **Your range** (`S.rng`: floor, top); from then on each file
+     places the price in it, tags "Under your floor" when it breaks, and "What changed" says so for a followed
+     company. (c) `entryRead` holds the playbook's three conditions for the moment (place in the range, RSI, the
+     week's change): all three give the tag "Low in its range". Short interest is shown and is no condition.
+     "One-event risk" marks an industry of single events (`EVENT_IND`).
+  3. *Trade selection* (the option chain). Not in any file, so the box lists what to check at the broker, with the
+     playbook's marks, and **"A put on it: the sums"** (`putSums`) works the playbook's worked example for a put he
+     types: what it pays on the cash set aside, that rate carried over a year (said to be no forecast), the
+     break-even and the most he can lose. A check holds the playbook's own example to the cent. The box is offered
+     for any company with listed options that is on either desk. Prism has no option prices and suggests no strike.
+  4. *A weighted score of five parts.* **Not built, and he was told why**: Prism never adds its answers up, and
+     three of the five parts (the premium, the option's liquidity, the management) are in no file.
+  - **What his file said** (counts only): 18 companies pass the playbook's ten filters as written, 14 once two
+    years of cash are asked for, 11 of them shown by default (three carry a data warning), and 110 are one test
+    short. A third of the desk were mining companies, which his setting can leave out; four were in the
+    one-event industry. **The company the playbook was written on is on the desk and reads "Sliding"**: it stood at
+    a new low for the year, far under its 200-day average. He was told so plainly. The playbook says it too: the
+    range he traded "is not a permanent price floor".
+  - **Order**: going sideways first, then no reading, then climbing, then sliding; inside each, lowest in its range
+    first. The scorecard and "What changed" carry the desk like any other list.
+  - **Countries to leave out** (`S.noCountry`, under Settings). The playbook asks for companies of two countries, and
+    crypto businesses and miners, to be left out, as his own preferences. Built as a setting for every list, empty
+    until he fills it in: **Prism leaves out no country by itself** (a check holds it), and which ones he types is
+    not written here. Miners: the setting that was there. Crypto: the provider files most such companies with the
+    capital-markets lenders, which Prism does not score, so they are not on the desk; for any other he has
+    "Symbols to leave out".
+  - Typing a range draws the page again (rows change too), so `redrawKeepingForms` puts back a verdict that was
+    being written. Typing a put draws only its own box (`putPatch`).
+  - Rules: a note for every line (the `d_` and `u_` notes, `PD_WHY`); no score; no strike; the risk said on the
+    list, in the box and in the guide ("a range holds until it breaks, and one break can cost more than many
+    premiums"); the desk feeds no other list (a check asserts it). **The repository never names the company he
+    trades, nor the screener the playbook names.**
+  - The example has two made-up companies on the desk: the tests need a low share price and heavy trading, which
+    few made-up companies have, and the earlier columns are not changed for it.
+  - Offered and not built: keeping each desk company's price from every file he loads, so that after some months
+    Prism can count the turns itself; a list of the companies one test short; the same sums for a call sold on
+    shares he was assigned; a line under "What changed" when an open put nears its expiry.
 - Deliberately left out, and said so to the owner: estimated option premiums (not in the file; a guess would
   mislead), analyst ratings and price targets, more chart indicators, any combined score.
 

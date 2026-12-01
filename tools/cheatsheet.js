@@ -96,6 +96,7 @@ const show =
   '</div>' + grp('Long shots') +
   '<div class="main">' +
   opt('Moonshots', 'Small companies growing fast, able to pay their own way. Most disappoint.') +
+  opt('Premium desk', 'Puts for the premium. A range can break.') +
   '</div>' + grp('Nine named lists', 'particular situations') +
   '<div class="nine">' + Object.keys(LI).map(id => opt(LI[id][0], LIST_SAYS[id])).join('') + '</div>' +
   '</div>';
@@ -176,12 +177,12 @@ const inside = '<ol class="boxes">' + boxes.map(b => '<li><span class="bh">' + b
   '<p class="fine">Tap an underlined name, or a ' + k('?') + ', for a plain note on that line. The longer lessons: ' + k('Guide: how to use this page') + ', at the top.</p>';
 const verdicts =
   '<div class="vd">' + VERDICTS.map(v => '<div><span class="pill ' + VERDICT_SAYS[v][0] + '">' + esc(v) + '</span><span>' + VERDICT_SAYS[v][1] + '</span></div>').join('') + '</div>' +
-  '<p class="fine">Watch, Act and Own are the companies you follow. Prism flags a review that is due, new results, earnings within ' + C.alert_earn + ' days and a sharp fall.</p>' +
+  '<p class="fine">Watch, Act and Own are followed: Prism flags reviews, results and sharp falls.</p>' +
   '<div class="box"><div class="boxh">If you sell a put to get in</div><ol class="mini">' +
   '<li>Choose ' + k('Act') + '. Under ' + k('Entry: what you did, or plan to do') + ', write the strike and the expiry.</li>' +
   '<li>Set ' + k('Review by') + ' to the expiry date. It becomes a ' + k('Due') + ' mark.</li>' +
   '<li>Assigned? Change it to ' + k('Own') + ', and note any call the same way.</li></ol>' +
-  '<p class="fine">The file has no option prices, and Prism never suggests a strike.</p></div>';
+  '<p class="fine">' + k('A put on it: the sums') + ' works out a put you type. Prism has no option prices and never suggests a strike.</p></div>';
 VERDICTS.forEach(v => named.push(v));
 const further = '<dl class="pairs wide">' +
   '<dt>' + k('More options') + '</dt><dd>' + k('Company size') + ', a finder, tick boxes.</dd>' +
@@ -190,7 +191,7 @@ const further = '<dl class="pairs wide">' +
 const research =
   '<p class="fine"><b>Quick, nothing more to pay:</b> ' + k('Take it to a chat') + ', at the top of a company. ' + k('Copy the brief') + ' into ChatGPT or Claude. Unchecked: ask it for sources.</p>' +
   '<ol class="mini">' +
-  '<li><b>Checked, and kept in Prism:</b> press ' + k('Deeper dive') + '. It joins the queue.</li>' +
+  '<li><b>Checked, and kept in Prism:</b> press ' + k('Deeper dive') + ' to queue it.</li>' +
   '<li>In a Claude Code session for these tools, say "read my queue": about 15 minutes and $0.50 to $1 a company.</li></ol>' +
   '<p class="fine">Off the claude.ai link: ' + k('Download the queue') + ', then ' + k('Load a research file') + '. ' + pill('warn', 'A newer annual report is out') + ' means: press ' + k('Read again') + '.</p>';
 const saving =

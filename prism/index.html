@@ -316,6 +316,7 @@ details.fold>summary .hlp{vertical-align:2px}
       <button type="button" class="btn sm" id="ctlReset">Back to the starting values</button>
     </div>
     <label class="f" for="leaveOut">Symbols to leave out<span class="h">separated by commas or spaces</span><textarea id="leaveOut"></textarea></label>
+    <label class="f" for="noCountry">Countries to leave out<span class="h" id="noCountryHint">separated by commas, spelled as in your file</span><input type="text" id="noCountry" autocomplete="off"></label>
     <div class="row"><span class="note">The last file you loaded is kept in this browser, so the page reopens where you left off.</span><button type="button" class="btn sm" id="forget">Forget the stored file</button></div>
     <div class="row"><span class="note">Prism keeps the figures of each report for the companies you follow and for the A-list. Your own signs are not touched by this.</span><button type="button" class="btn sm" id="trackReset">Start the record of signs again</button></div>
   </details>
@@ -409,7 +410,27 @@ var CONTROLS = {
      a forecast within fc_tol of what the price needs counts as about the same */
   lad_pay: 0.05, res_days: 3, low_near: 0.02, fc_tol: 0.01,
   /* ... and cash in hand, or debt, is mentioned beside the sums when it is at least this share of the market value */
-  lad_cash: 0.02
+  lad_cash: 0.02,
+  /* The premium desk: volatile, heavily traded companies with listed options and the cash to last, for selling puts
+     for the premium. Ten tests, from a playbook the owner brought; every one is a starting point, none is tested. */
+  pd_pmin: 2, pd_pmax: 15,        /* a share price in this range, in dollars */
+  pd_cmin: 3e8, pd_cmax: 15e9,    /* a market value in this range */
+  pd_vol: 1e6,                    /* at least this many shares traded on an average day */
+  pd_beta: 1.5,                   /* beta at least this: it swings this much harder than the market */
+  pd_cr: 2,                       /* what it can turn into cash within a year is at least this many times its bills for the year */
+  pd_de: 0.75,                    /* debt at most this share of its owners' money */
+  pd_dil: 0.15,                   /* share count growing no faster than this in a year */
+  pd_runway: 2,                   /* cash, after debt, for at least this many years at today's spending */
+  /* ... what one file can say of the price: within pd_drift over six months and within pd_off of its 200-day average
+     is "going sideways"; down by more than both is "sliding"; up by more than pd_drift and above the average is "climbing" */
+  pd_drift: 0.25, pd_off: 0.20,
+  /* ... and of the moment: in the lowest pd_pos of its range, an RSI between pd_rsi_lo and pd_rsi_hi, and a week's
+     change between pd_wk_lo and pd_wk_hi. Short interest between pd_sh_lo and pd_sh_hi is shown, not required. */
+  pd_pos: 0.25, pd_rsi_lo: 25, pd_rsi_hi: 45, pd_wk_lo: -0.20, pd_wk_hi: 0.05, pd_sh_lo: 0.08, pd_sh_hi: 0.35,
+  /* ... and the marks the playbook sets for the put itself. Only the reader can check them, in a live option chain:
+     the days to expiry, the premium against the cash set aside, and at the strike the open interest and the gap
+     between the buying and the selling price. The page names them; the first two are checked when a put is typed in. */
+  pd_dte_lo: 14, pd_dte_hi: 45, pd_prem: 0.02, pd_oi: 200, pd_spread: 0.15
 };
 
 /* Columns the engine understands: [name used here, kind, header spellings with letters and digits only].
@@ -469,7 +490,12 @@ var FIELDS = [
   ['revgt', 'p', 'revgrthisy'], ['epsgt', 'p', 'epsgrthisy'], ['epsgn', 'p', 'epsgrnexty'],
   /* for two cautions: a profit lifted by a tax credit, and a latest quarter that has turned down. Cautions are
      shown; they hide no row and feed no test, list or order. */
-  ['tax', 'p', 'taxrate', 'effectivetaxrate'], ['oigq', 'p', 'opincgrowthq']
+  ['tax', 'p', 'taxrate', 'effectivetaxrate'], ['oigq', 'p', 'opincgrowthq'],
+  /* for the premium desk: how hard the price swings (beta over five years, or over two or one for a younger
+     listing), two balance-sheet ratios, the RSI, and the change over three and six months */
+  ['beta5', 'n', 'beta5y'], ['beta2', 'n', 'beta2y'], ['beta1', 'n', 'beta1y'],
+  ['cr', 'n', 'currentratio'], ['de', 'n', 'debtequity', 'debttoequity'], ['rsi', 'n', 'rsi'],
+  ['ret3m', 'p', 'return3m'], ['ret6m', 'p', 'return6m']
 ];
 var VERIFIED = FIELDS.length;   /* how many columns have a checked first spelling: all of them */
 
@@ -756,10 +782,11 @@ function derive(r) {
   r.dv = has(r.price) && has(r.vol) ? r.price * r.vol : null;
   r.eqa = has(r.equity) && r.assets > 0 ? r.equity / r.assets : null;
 }
-function laneOf(r, over, excl) {
+function laneOf(r, over, excl, exclCountry) {
   if (over && over[r.sym]) return over[r.sym];
   var ind = r.industry || '', sec = r.sector || '';
   if (excl && excl[ind]) return 'excluded';
+  if (exclCountry && r.country && exclCountry[String(r.country).toLowerCase()]) return 'excluded';
   if (/^shell/i.test(ind)) return 'shell';
   if (!ind && !sec) return 'unknown';
   if (sec === 'Real Estate' || /^REIT/.test(ind)) return 'property';
@@ -788,13 +815,14 @@ function strengthOf(r, C, lev) {
   return {fund: fund, dil: dil, cov: cov, ok: (fund === false || dil === false || cov === false) ? false : (fund === null || dil === null) ? null : true};
 }
 
-/* Scores every row in place and returns the rows plus what was available. opt: {overrides:{SYM:lane}, exclude:{industry:1}} */
+/* Scores every row in place and returns the rows plus what was available. opt: {overrides:{SYM:lane}, exclude:{industry:1},
+   excludeCountry:{'country name in small letters':1}} */
 function run(rows, controls, opt) {
   var C = {}, k; for (k in CONTROLS) C[k] = CONTROLS[k]; for (k in (controls || {})) if (controls[k] != null && isFinite(controls[k])) C[k] = +controls[k];
   opt = opt || {};
   var i, r;
   for (i = 0; i < rows.length; i++) {
-    r = rows[i]; derive(r); r.lane = laneOf(r, opt.overrides, opt.exclude); r.pc = {}; r.lists = []; r.blocks = []; r.flags = [];
+    r = rows[i]; derive(r); r.lane = laneOf(r, opt.overrides, opt.exclude, opt.excludeCountry); r.pc = {}; r.lists = []; r.blocks = []; r.flags = [];
     r.Q = r.V = r.P = r.T = r.g = r.weak = r.fund = r.impg = r.impg_f = r.impg_e = r.impg_o = r.bucket = r.histg = r.gap = r.ceiling = r.vp = r.leadRank = r.indPrice = null;
     r.n5 = 0; r.hold = false; r.peak = false; r.indN = 0; r.impgSpread = 0;
   }
@@ -911,7 +939,9 @@ function run(rows, controls, opt) {
     /* lender: the file has what a bank or an insurer is graded on. cash: it says where a year's cash went. */
     lender: has('roe5') && has('roa') && has('equity') && has('assets'), cash: has('ocf') && has('capex'),
     /* stand: the file gives the year's low and the averages, for "What is the price counting on?" */
-    stand: has('low52') && has('ma200v')};
+    stand: has('low52') && has('ma200v'),
+    /* prem: the file has what the premium desk tests: a beta and the two balance-sheet ratios */
+    prem: (has('beta5') || has('beta2') || has('beta1')) && has('cr') && has('de')};
   return {rows: rows, C: C, avail: avail, scored: ref.length, can: can};
 }
 
@@ -982,6 +1012,82 @@ function moonOf(r, C) {
   return r.revg >= C.moon_growth && (r.revg3 == null || r.revg3 >= C.moon_growth3) && (r.revgn == null || r.revgn >= C.moon_growth3) &&
     r.gm >= C.moon_gm && r.netcash != null && r.netcash >= 0 && r.runway != null && r.runway >= C.moon_runway &&
     r.sh != null && r.sh <= C.moon_dil && (r.revg + (r.fcfm || 0)) >= C.moon_r40;
+}
+/* ---------- the premium desk ----------
+   On 2026-12-01 the owner brought a playbook, made in a chat with another AI, for a trade that has worked for him: a
+   volatile company that seemed to move back and forth between two prices, on which he sold puts for the premium
+   without being assigned. He asked for a screen that finds more like it. This is the part of that playbook a file
+   can do. The rest needs a chart (does the price keep bouncing off the same floor?) and an option chain (what does a
+   put pay?), and Prism says so on the page.
+   Ten tests, each true, false or null (the file cannot say; never a pass):
+     price    a share price between pd_pmin and pd_pmax        size     a market value between pd_cmin and pd_cmax
+     traded   at least pd_vol shares a day                     options  listed options
+     swings   a beta of at least pd_beta (over five years, or over two or one where the file has no longer one)
+     bills    a current ratio of at least pd_cr                debt     debt of at most pd_de of its owners' money
+     cash     more cash than debt                              shares   share count growing no faster than pd_dil
+     runway   cash, after debt, for at least pd_runway years at today's spending (99 when it earns its own cash)
+   on: all ten pass, for a company Prism scores. The playbook's weighted score is not here: Prism never adds its
+   answers up, and three of that score's five parts are not in any file. Nothing here feeds another list. */
+var P_TESTS = ['price', 'size', 'traded', 'options', 'swings', 'bills', 'debt', 'cash', 'shares', 'runway'];
+/* an industry whose share prices turn on single events (a trial result, a regulator's decision): not a range */
+var EVENT_IND = {'Biotechnology': 1};
+function premOf(r, C) {
+  var beta = r.beta5 != null ? r.beta5 : (r.beta2 != null ? r.beta2 : (r.beta1 != null ? r.beta1 : null));
+  var burn = r.fcf == null ? null : (r.fcf >= 0 ? 0 : -r.fcf);
+  var runway = burn == null || r.netcash == null ? null : (burn === 0 ? 99 : (r.netcash > 0 ? r.netcash / burn : 0));
+  var t = {
+    price: r.price == null ? null : (r.price >= C.pd_pmin && r.price <= C.pd_pmax),
+    size: r.cap == null ? null : (r.cap >= C.pd_cmin && r.cap <= C.pd_cmax),
+    traded: r.vol == null ? null : r.vol >= C.pd_vol,
+    options: r.opt == null ? null : /^y/i.test(r.opt),
+    swings: beta == null ? null : beta >= C.pd_beta,
+    bills: r.cr == null ? null : r.cr >= C.pd_cr,
+    debt: r.de == null ? null : (r.de >= 0 && r.de <= C.pd_de),
+    cash: r.netcash == null ? null : r.netcash > 0,
+    shares: r.sh == null ? null : r.sh <= C.pd_dil,
+    runway: runway == null ? null : runway >= C.pd_runway
+  };
+  var yes = 0, no = [], unk = [];
+  P_TESTS.forEach(function (k) { if (t[k] === true) yes++; else if (t[k] === false) no.push(k); else unk.push(k); });
+  return {t: t, yes: yes, no: no, unk: unk, beta: beta, runway: runway, on: !!r.scored && yes === P_TESTS.length, event: !!EVENT_IND[r.industry || '']};
+}
+/* What one file can say about where a price has been going. six: its change over six months. off: the price against
+   its 200-day average. word: 'sideways' when both are small (within pd_drift and pd_off), 'sliding' when both are
+   down by more than that, 'climbing' when six months are up by more than pd_drift and the price is above the
+   average, and null when the two disagree or the file lacks one. It is not a count of bounces: only a chart shows
+   whether a price keeps turning at the same floor. */
+function trendRead(r, C) {
+  var six = r.ret6m == null ? null : r.ret6m, off = r.price > 0 && r.ma200v > 0 ? r.price / r.ma200v - 1 : null, word = null;
+  if (six != null && off != null) {
+    if (Math.abs(six) <= C.pd_drift && Math.abs(off) <= C.pd_off) word = 'sideways';
+    else if (six < -C.pd_drift && off < -C.pd_off) word = 'sliding';
+    else if (six > C.pd_drift && off > 0) word = 'climbing';
+  }
+  return {six: six, off: off, three: r.ret3m == null ? null : r.ret3m, word: word};
+}
+/* Is the price at the low end now? rng: the reader's own range for the company, [floor, top], read off its chart.
+   pos: how far up the range the price stands, 0 at the floor and 1 at the top: the reader's range when there is one
+   (own: true), else the year's low and high. broke: the price is under the reader's floor. Three conditions, each
+   true, false or null: low (pos at most pd_pos, and not under the floor), rsi (between pd_rsi_lo and pd_rsi_hi),
+   week (a week's change between pd_wk_lo and pd_wk_hi). ready: all three hold. shorted: short interest is in the
+   band the playbook names; it is shown and not required. */
+function entryRead(r, C, rng) {
+  var own = !!(rng && rng[0] > 0 && rng[1] > rng[0]), lo = own ? rng[0] : r.low52, hi = own ? rng[1] : r.high52;
+  var pos = r.price > 0 && lo > 0 && hi > lo ? (r.price - lo) / (hi - lo) : null, broke = own && r.price > 0 && r.price < rng[0];
+  var c = {low: pos == null ? null : (pos <= C.pd_pos && !broke), rsi: r.rsi == null ? null : (r.rsi >= C.pd_rsi_lo && r.rsi <= C.pd_rsi_hi),
+    week: r.ret1w == null ? null : (r.ret1w >= C.pd_wk_lo && r.ret1w <= C.pd_wk_hi)};
+  return {own: own, lo: lo > 0 ? lo : null, hi: hi > 0 ? hi : null, pos: pos, broke: !!broke, c: c, ready: c.low === true && c.rsi === true && c.week === true,
+    shorted: r.short == null ? null : (r.short >= C.pd_sh_lo && r.short <= C.pd_sh_hi)};
+}
+/* The sums of a cash-secured put, as the playbook works them. strike and premium are for one share, a contract is
+   100 shares, days is the time to expiry. cash: what must be set aside (strike x shares). got: the premium taken in.
+   cycle: the premium as a share of that cash. year: that rate carried over a year (x 365 / days), which supposes the
+   same put can be sold again and again and is no forecast. even: the price below which being assigned loses money.
+   worst: the loss if the shares fall to nothing. Fees and tax are left out. Null when a figure is missing. */
+function putSums(strike, premium, days, contracts) {
+  if (!(strike > 0) || premium == null || !(premium >= 0) || !(days > 0) || !(contracts > 0) || premium >= strike) return null;
+  var shares = 100 * contracts;
+  return {shares: shares, got: premium * shares, cash: strike * shares, cycle: premium / strike, year: premium / strike * 365 / days, even: strike - premium, worst: (strike - premium) * shares};
 }
 /* Has the business started to weaken? Four separate signs, each true (the sign is there), false or null (can't say):
    growth   the latest quarter's sales growth is far below the company's own pace (the lower of its five- and ten-year growth)
@@ -1431,7 +1537,8 @@ function changes(prev, cur) {
   return out;
 }
 /* opt.pins: the reader's own choices, {symbol: 'in' or 'out'}, which win over the grade. opt.tierB also counts
-   companies that miss exactly one test. opt.today is the date of the file, for counting days to the next earnings. */
+   companies that miss exactly one test. opt.today is the date of the file, for counting days to the next earnings.
+   opt.ranges: the reader's own range for a company, {symbol: [floor, top]}, for the premium desk. */
 function judge(rows, C, opt) {
   var pins = opt.pins || {};
   rows.forEach(function (r) {
@@ -1450,6 +1557,9 @@ function judge(rows, C, opt) {
     if (r.alist || r.scored) { r.sale = saleOf(r, C); r.onSale = r.sale.n >= 2; }
     r.put = r.alist && (r.onSale || (r.ret1w != null && r.ret1w <= C.put_drop)) && !(r.opt && /^n/i.test(r.opt));
     r.moon = moonOf(r, C);
+    /* the premium desk: its ten tests, what the file says of the price's drift, and whether it is at the low end
+       now (against the reader's own range for the company, when one was typed) */
+    r.prem = premOf(r, C); r.trend6 = trendRead(r, C); r.entry = entryRead(r, C, opt.ranges ? opt.ranges[r.sym] : null);
   });
 }
 
@@ -1505,9 +1615,13 @@ function cardStats(card, rows) {
 
 function memberships(rows, need) {
   /* slip and under are not lists to read: they let the next file say what changed for a company the reader follows */
-  var out = {all: [], A: [], sale: [], put: [], moon: [], slip: [], under: []}; LISTS.forEach(function (id) { out[id] = []; });
+  var out = {all: [], A: [], sale: [], put: [], moon: [], prem: [], slip: [], under: [], ready: [], broke: []}; LISTS.forEach(function (id) { out[id] = []; });
   rows.forEach(function (r) {
+    /* ready and broke, like slip and under, are for the next file to compare: a company on the premium desk whose
+       price is at the low end, and one whose price is under the reader's own floor */
+    if (r.entry && r.entry.broke) out.broke.push(r.sym);
     if (r.hold) return;
+    if (r.prem && r.prem.on) { out.prem.push(r.sym); if (r.entry.ready) out.ready.push(r.sym); }
     if (r.slipping === 'slipping' && (r.scored || r.alist)) out.slip.push(r.sym);
     if (r.ceiling && r.price <= r.ceiling) out.under.push(r.sym);
     if (r.moon) out.moon.push(r.sym);
@@ -1557,8 +1671,10 @@ const LI = {
 const LISTSORT = {qos: r => Math.min(r.Q, r.V), decl: r => -r.impg, gwr: r => r.gap, cash: r => r.nc_cap, cannibal: r => -r.sh, fallen: r => r.Q, leader: r => r.indPrice, repair: r => r.fcfg, cycle: r => -r.ret1y};
 /* the newer views: on sale, businesses that are holding up come before those that are slipping, then
    most signs of a low price first, then the deepest discount to its own past; the biggest fall this week
-   first; the largest company first; growth plus cash margin first */
-Object.assign(LISTSORT, {sale: r => (r.slipping === 'steady' ? 20 : r.slipping === 'slipping' ? 0 : 10) + r.sale.n - (r.pe > 0 && r.sale.ownPE ? Math.min(0.99, r.pe / r.sale.ownPE / 2) : 0.5), put: r => -(r.ret1w == null ? 0 : r.ret1w), A: r => r.cap, moon: r => r.revg + (r.fcfm || 0)});
+   first; the largest company first; growth plus cash margin first; on the premium desk, companies going sideways
+   before those with no clear reading, then those climbing, then those sliding, and the lowest in its range first */
+Object.assign(LISTSORT, {sale: r => (r.slipping === 'steady' ? 20 : r.slipping === 'slipping' ? 0 : 10) + r.sale.n - (r.pe > 0 && r.sale.ownPE ? Math.min(0.99, r.pe / r.sale.ownPE / 2) : 0.5), put: r => -(r.ret1w == null ? 0 : r.ret1w), A: r => r.cap, moon: r => r.revg + (r.fcfm || 0),
+  prem: r => ({sideways: 30, climbing: 10, sliding: 0}[r.trend6.word] === undefined ? 20 : {sideways: 30, climbing: 10, sliding: 0}[r.trend6.word]) + (r.entry.broke ? -5 : 0) + 1 - Math.min(1, Math.max(0, r.entry.pos == null ? 0.5 : r.entry.pos))});
 const SORTS = {
   auto: ['Best fit first', null], weak: ['Fewest weak spots', r => r.weak], V: ['Lowest expectations', r => r.V], Q: ['Best business', r => r.Q],
   P: ['Fastest per-share progress', r => r.P], T: ['Most out of favor', r => r.T], cap: ['Largest company', r => r.cap],
@@ -1575,7 +1691,8 @@ const FLABEL = {sym: 'Symbol', name: 'Company name', sector: 'Sector', industry:
   dy: 'Dividend yield', div: 'Dividend per share', dyrs: 'Dividend years', dgyrs: 'Dividend growth years', fpay: 'FCF payout', dg1: 'Dividend growth', exdiv: 'Ex-dividend date', dfreq: 'Payout frequency',
   rpe: 'Revenue per employee', emplg: 'Employee growth', fcfps: 'FCF per share', gpg: 'Gross profit growth', ato: 'Asset turnover', invt: 'Inventory turnover', bvps: 'Book value per share', eps: 'EPS', roe5: 'ROE 5-year', lastrep: 'Last report date', lastearn: 'Last earnings date',
   roa: 'ROA', equity: 'Shareholders\' equity', assets: 'Total assets', capex: 'Capital expenditures', invcf: 'Investing cash flow', debtg: 'Debt growth (1 year)', goodwill: 'Goodwill', tenk: 'Annual report date',
-  low52: '52-week low', low52d: '52-week low date', high52: '52-week high', high52d: '52-week high date', ma50v: '50-day average', ma200v: '200-day average', revgt: 'Revenue growth this year (forecast)', epsgt: 'EPS growth this year (forecast)', epsgn: 'EPS growth next year (forecast)', tax: 'Tax rate', oigq: 'Operating income growth latest quarter'};
+  low52: '52-week low', low52d: '52-week low date', high52: '52-week high', high52d: '52-week high date', ma50v: '50-day average', ma200v: '200-day average', revgt: 'Revenue growth this year (forecast)', epsgt: 'EPS growth this year (forecast)', epsgn: 'EPS growth next year (forecast)', tax: 'Tax rate', oigq: 'Operating income growth latest quarter',
+  beta5: 'Beta 5-year', beta2: 'Beta 2-year', beta1: 'Beta 1-year', cr: 'Current ratio', de: 'Debt / equity', rsi: 'RSI', ret3m: 'Return 3 months', ret6m: 'Return 6 months'};
 /* label, explanation, whether it hides the row by default */
 const FL = {
   fcf_hi: ['Cash yield looks too high', 'A free-cash-flow yield this high is usually a one-off, customer money, a cycle peak or a data error.'],
@@ -1601,7 +1718,8 @@ const CTL = [['gate', 'Sector rank needed for a yes (0 to 100)', 1], ['q_roic', 
   ['flag_fcf', 'Cash yield that triggers a data warning, %', 100], ['exp_r', 'Return used for what the price implies, %', 100], ['exp_hurdle', 'Return required at the entry ceiling, %', 100],
   ['size_main', 'A large company starts at, $ billion', 1e-9], ['size_min', 'Smallest company scored, $ million', 1e-6],
   ['a_roic5', 'A-list: lowest five-year return on capital, %', 100], ['a_years', 'A-list: profitable years in a row', 1], ['a_grow', 'A-list: lowest sales growth a year, %', 100],
-  ['sale_pe', 'On sale: P/E at most this share of its own average, %', 100], ['put_drop', 'Put desk: weekly change that puts a company on it, %', 100], ['moon_growth', 'Moonshots: lowest sales growth, %', 100]];
+  ['sale_pe', 'On sale: P/E at most this share of its own average, %', 100], ['put_drop', 'Put desk: weekly change that puts a company on it, %', 100], ['moon_growth', 'Moonshots: lowest sales growth, %', 100],
+  ['pd_pmin', 'Premium desk: lowest share price, $', 1], ['pd_pmax', 'Premium desk: highest share price, $', 1], ['pd_beta', 'Premium desk: lowest beta', 1], ['pd_runway', 'Premium desk: years of cash needed', 1]];
 
 /* ---------- state ---------- */
 /* mine: the reader's own A-list choices, {symbol: 'in' or 'out'}. card: the scorecard. v: 2 since the A-list became the opening view.
@@ -1612,9 +1730,12 @@ const CTL = [['gate', 'Sector rank needed for a yes (0 to 100)', 1], ['q_roic', 
    rivals: the companies the reader chose to set a company beside, {symbol: [symbols]}.
    myp: prices of the reader's own for a company, {symbol: [prices]}: what was paid, a price to buy at, or a put's
    strike less its premium. "What is the price counting on?" works its sums for each.
+   rng: the reader's own range for a company, {symbol: [floor, top]}, read off its chart, for the premium desk.
+   puts: a put the reader is weighing or has sold, {symbol: {k: strike, p: premium a share, x: expiry day, n: contracts}}.
+   noCountry: countries whose companies the reader leaves out of every list, as the file spells them.
    queue: the companies waiting to have their filings read, {symbol: {at, e}} (see "the queue", further down); qd says
    that the queue was changed here and has not reached the online store yet. */
-const blank = () => ({v: 2, controls: {}, noMining: false, leaveOut: '', verdicts: {}, hist: null, mine: {}, tierB: false, card: null, track: {}, kind: {}, own: {}, rivals: {}, myp: {}, queue: {}, qd: false, ui: {pool: 'main', need: GK.slice(), slack: 0, list: 'sale', hideWarn: true, showRej: false, sort: 'auto', page: 0}});
+const blank = () => ({v: 2, controls: {}, noMining: false, leaveOut: '', verdicts: {}, hist: null, mine: {}, tierB: false, card: null, track: {}, kind: {}, own: {}, rivals: {}, myp: {}, rng: {}, puts: {}, noCountry: '', queue: {}, qd: false, ui: {pool: 'main', need: GK.slice(), slack: 0, list: 'sale', hideWarn: true, showRej: false, sort: 'auto', page: 0}});
 let S = blank(), DATA = null, RES = null, BY = {}, NEW = new Set(), OPEN = null, FIND = '', C = CONTROLS;
 let PEERS = {};        /* the companies of each industry, for "How well is it run?" (the engine's peerGroups) */
 /* What a reader found in companies' filings: {made, briefs: {symbol: brief}}, from a research file. Prism has no AI
@@ -1629,7 +1750,7 @@ let OLDER = false;     /* the file on show was stored in this browser before Pri
 function load() { try { const o = JSON.parse(localStorage.getItem(STORE)); if (o && o.ui) { S = Object.assign(blank(), o); S.ui = Object.assign(blank().ui, o.ui);
   /* a browser that last saved before the A-list existed opens on it once; after that the reader's own choice is kept */
   if (!(o.v >= 2)) { S.v = 2; S.ui.list = 'sale'; S.ui.slack = 0; }
-  ['track', 'kind', 'own', 'rivals', 'queue', 'myp'].forEach(k => { if (!S[k] || typeof S[k] !== 'object') S[k] = {}; }); } } catch (e) {} }
+  ['track', 'kind', 'own', 'rivals', 'queue', 'myp', 'rng', 'puts'].forEach(k => { if (!S[k] || typeof S[k] !== 'object') S[k] = {}; }); if (typeof S.noCountry !== 'string') S.noCountry = ''; } } catch (e) {} }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
 
 /* the last file is kept in this browser so the page reopens where you left off */
@@ -1684,7 +1805,8 @@ function exampleData() {
     'Div. Yield', 'Dividend', 'Payout Freq.', 'Div. Years', 'Div. Gr. Years', 'Div. Growth', 'FCF Payout', 'Ex-Div Date',
     'Rev / Employee', 'Empl. Growth', 'FCF / Share', 'GP Growth', 'Asset Turnover', 'Inv. Turnover', 'BV / Share', 'EPS', 'ROE', 'ROE (5Y)', 'Shares', 'Oper. Margin', 'Last Report Date', 'Last Earnings',
     'ROA', 'Equity', 'Assets', 'CapEx', 'Investing CF', 'Debt Growth (YoY)', 'Goodwill', '10K Date', 'Shares Insiders', 'Buyback Yield', 'SBC',
-    '52W High', '52W High Date', '52W Low', '52W Low Date', '50 MA', '200 MA', 'Rev Gr. This Y', 'EPS Gr. This Y', 'EPS Gr. Next Y', 'Tax Rate', 'OpInc Growth (Q)'];
+    '52W High', '52W High Date', '52W Low', '52W Low Date', '50 MA', '200 MA', 'Rev Gr. This Y', 'EPS Gr. This Y', 'EPS Gr. Next Y', 'Tax Rate', 'OpInc Growth (Q)',
+    'Beta (5Y)', 'Beta (2Y)', 'Beta (1Y)', 'Current Ratio', 'Debt / Equity', 'RSI', 'Return 3M', 'Return 6M'];
   /* a second stream of made-up numbers for the newer columns, so the first twenty stay as they were */
   let a2 = 20261120; const rnd2 = () => { a2 |= 0; a2 = a2 + 0x6D2B79F5 | 0; let t = Math.imul(a2 ^ a2 >>> 15, 1 | a2); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const n2 = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd2(); return (u - 3) / 0.7071; };
@@ -1708,6 +1830,9 @@ function exampleData() {
   /* a seventh stream, for the tax rate and the latest quarter's operating profit */
   let a7 = 20261129; const rnd7 = () => { a7 |= 0; a7 = a7 + 0x6D2B79F5 | 0; let t = Math.imul(a7 ^ a7 >>> 15, 1 | a7); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const n7 = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd7(); return (u - 3) / 0.7071; };
+  /* an eighth stream, for the premium desk: how hard a price swings, two balance-sheet ratios and where the price has been */
+  let a8 = 20261201; const rnd8 = () => { a8 |= 0; a8 = a8 + 0x6D2B79F5 | 0; let t = Math.imul(a8 ^ a8 >>> 15, 1 | a8); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const n8 = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd8(); return (u - 3) / 0.7071; };
   const IX = h => headers.indexOf(h);
   const data = [], names = {}, syms = {};
   SEC.forEach(sec => { for (let n = 0; n < sec[5]; n++) {
@@ -1766,7 +1891,16 @@ function exampleData() {
       /* Now and then a profit was lifted by a tax credit, and now and then the latest quarter turned down in a year
          that still looks fine. */
       { const og = d[IX('OpInc Growth')], credit = rnd7() < 0.05, turn = rnd7() < 0.08;
-        d.push(ni > 0 ? +(credit ? -0.03 - 0.25 * rnd7() : Math.max(0.02, 0.21 + 0.05 * n7())).toFixed(4) : null, +(turn && og > 0 ? -0.11 - 0.25 * rnd7() : og + 0.08 * n7()).toFixed(4)); } }
+        d.push(ni > 0 ? +(credit ? -0.03 - 0.25 * rnd7() : Math.max(0.02, 0.21 + 0.05 * n7())).toFixed(4) : null, +(turn && og > 0 ? -0.11 - 0.25 * rnd7() : og + 0.08 * n7()).toFixed(4)); }
+      /* For the premium desk. A share that moves a lot in a day swings harder than the market, and a young company
+         or a low-priced share harder still; a company with more cash than debt covers its bills many times; its debt is set against the
+         owners' money already made up. Three and six months lie between the month and the year. A younger listing
+         has no five-year figure. */
+      { const atr = d[IX('ATR')] / px, eq = d[IX('Equity')], r1m = d[IX('Return 1M')], r1w = d[IX('Return 1W')], r1y = d[IX('Return 1Y')];
+        const beta = Math.max(0.2, 0.35 + 38 * atr + (young ? 0.7 : 0) + (px < 15 ? 0.45 : 0) + 0.25 * n8()), r6 = 0.55 * r1y + 0.06 * n8(), r3 = 0.5 * r6 + 0.6 * r1m + 0.04 * n8();
+        d.push(young && rnd8() < 0.5 ? null : +beta.toFixed(2), +(beta * (0.9 + 0.2 * rnd8())).toFixed(2), +(beta * (0.8 + 0.4 * rnd8())).toFixed(2),
+          +Math.max(0.4, (net > 0 ? 3.2 : 1.5) + 0.7 * n8() + (young ? 2 : 0)).toFixed(2), eq > 0 ? +(debt / eq).toFixed(3) : null,
+          +Math.min(88, Math.max(12, 50 + 260 * r1m + 180 * r1w + 5 * n8())).toFixed(1), +r3.toFixed(4), +r6.toFixed(4)); } }
   } });
   const m = mapTable(headers, data);
   /* A made-up record of the five reports before the latest, built the way the real one is: one earlier "file" at a
@@ -1788,7 +1922,8 @@ function compute() {
   if (!DATA) return;
   const excl = {}; if (S.noMining) MINING.forEach(k => { excl[k] = 1; });
   const over = {}; String(S.leaveOut || '').split(/[\s,;]+/).forEach(s => { s = s.trim().toUpperCase(); if (s) over[s] = 'excluded'; });
-  RES = run(DATA.rows, S.controls, {exclude: excl, overrides: over, pins: S.mine, tierB: S.tierB, today: DATA.meta.date}); C = RES.C; BY = {}; RES.rows.forEach(r => { BY[r.sym] = r; }); PEERS = peerGroups(RES.rows);
+  const noC = {}; String(S.noCountry || '').split(/[,;\n]+/).forEach(c => { c = c.trim().toLowerCase(); if (c) noC[c] = 1; });
+  RES = run(DATA.rows, S.controls, {exclude: excl, excludeCountry: noC, overrides: over, pins: S.mine, tierB: S.tierB, today: DATA.meta.date, ranges: S.rng}); C = RES.C; BY = {}; RES.rows.forEach(r => { BY[r.sym] = r; }); PEERS = peerGroups(RES.rows);
   NEW = new Set();
   if (!DATA.meta.example) {
     const m = memberships(RES.rows, GK), d = DATA.meta.date, cur = {date: d, m, can: RES.can, rv: RULES_V};     /* can: whether this file could grade businesses at all; rv: under which rules */
@@ -1819,18 +1954,20 @@ const signsOf = r => signsRead(r, kindFor(r), trackOf()[r.sym], S.own[r.sym], DA
 const inPool = r => S.ui.pool === 'all' || r.pool === 'main' || (S.ui.pool === 'ext' && r.pool === 'ext');
 /* What the table shows:
    'sale' A-list companies whose price is low; 'put' the put desk; 'A' the whole A-list; 'moon' moonshots;
+   'prem' the premium desk;
    '' a yes to every required question; 'near' one question short of that; anything else is a named list, shown in full.
    The A-list views and moonshots have their own tests, so the "not now" blocks of the five questions don't apply to them. */
 const AVIEW = {A: 1, sale: 1, put: 1};
 function baseRows(view) {
-  const a = !!AVIEW[view], loose = a || view === 'moon';
-  return RES.rows.filter(r => (a ? r.alist : r.scored) && (view === 'moon' || inPool(r)) && (loose || !r.blocks.length) && (!S.ui.hideWarn || !r.hold) && (S.ui.showRej || verdictOf(r) !== 'Reject'));
+  const a = !!AVIEW[view], own = view === 'moon' || view === 'prem', loose = a || own;     /* moonshots and the premium desk keep their own sizes and tests */
+  return RES.rows.filter(r => (a ? r.alist : r.scored) && (own || inPool(r)) && (loose || !r.blocks.length) && (!S.ui.hideWarn || !r.hold) && (S.ui.showRej || verdictOf(r) !== 'Reject'));
 }
 const yesCount = r => S.ui.need.filter(k => r.g[k] === true).length;
 function viewNow() {
   const v = S.ui.list || (S.ui.slack ? 'near' : '');
   if (AVIEW[v] && !(RES.can.grade || RES.rows.some(r => r.alist))) return '';     /* this file can't grade businesses */
   if (v === 'moon' && !RES.can.moon) return '';
+  if (v === 'prem' && !RES.can.prem) return '';
   return v;
 }
 function viewRows(base, view) {
@@ -1839,11 +1976,12 @@ function viewRows(base, view) {
   if (view === 'sale') return base.filter(r => r.onSale);
   if (view === 'put') return base.filter(r => r.put);
   if (view === 'moon') return base.filter(r => r.moon);
+  if (view === 'prem') return base.filter(r => r.prem && r.prem.on);
   if (view === 'near') return k > 1 ? base.filter(r => yesCount(r) === k - 1) : [];
   if (view) return base.filter(r => r.lists.includes(view));
   return base.filter(r => yesCount(r) === k);
 }
-const baseFor = view => baseRows(AVIEW[view] ? 'A' : view === 'moon' ? 'moon' : '');
+const baseFor = view => baseRows(AVIEW[view] ? 'A' : view === 'moon' || view === 'prem' ? view : '');
 function sorted(rows) {
   const v = viewNow(); let key = S.ui.sort === 'auto' ? (LISTSORT[v] || SORTS.weak[1]) : SORTS[S.ui.sort][1];
   if (S.ui.sort === 'sym') return rows.slice().sort((a, b) => a.sym < b.sym ? -1 : 1);
@@ -1861,12 +1999,13 @@ const tipFor = (r, k, name) => '<button type="button" class="lnk tip" data-h="' 
 const rowOf = b => BY[b.dataset.sym] || null;
 const HELP = {
   show: () => '<p><b>Which list to read.</b></p><p><b>A-list on sale</b>: the best businesses whose price is low today. Start here.</p><p><b>Put desk</b>: A-list companies that are on sale or fell hard this week, with listed options.</p><p><b>The whole A-list</b>: every A-class business, whatever its price.</p>' +
-    '<p><b>Yes to all five</b>: companies that are cheap and out of favor, judged against their own sector. A different test from the A-list.</p><p><b>Near misses</b>: one question short of that.</p><p><b>Moonshots</b>: small companies growing fast. Most disappoint.</p><p><b>Nine named lists</b>: particular situations, such as a strong business at a low price.</p>',
+    '<p><b>Yes to all five</b>: companies that are cheap and out of favor, judged against their own sector. A different test from the A-list.</p><p><b>Near misses</b>: one question short of that.</p><p><b>Moonshots</b>: small companies growing fast. Most disappoint.</p><p><b>Premium desk</b>: volatile companies with listed options and the cash to last, for selling puts for the premium. A range can break.</p><p><b>Nine named lists</b>: particular situations, such as a strong business at a low price.</p>',
   row: () => { const v = viewNow();
     return '<p><b>How to read a row.</b> ' + (v === 'sale' ? 'The first line says why the price counts as low. The tags say whether the business is holding up and whether the price is rising or falling.'
       : v === 'put' ? 'The first line gives the fall this week and how far the price moves in a typical day. The tags give the days to the next earnings report and whether the business is holding up.'
       : v === 'A' ? 'The first line gives what the business earns on its capital and how many years it has made a profit.'
       : v === 'moon' ? 'The lines give sales growth, gross margin, how long the cash lasts and the change in the share count.'
+      : v === 'prem' ? 'The first line gives how far the price moves in a typical day and how long the cash lasts. The second says where the price stands in its range: yours, once you have typed one, or else the year\'s. The tags say whether the price has been going sideways, sliding or climbing, and whether it is low in its range now.'
       : 'The first lines say how the company answered the five questions and which named lists it is on.') + '</p>' +
       '<p><b>Price implies</b> is the yearly growth today\'s price needs to be fair. <b>Entry ceiling</b> is the most you could pay and still expect ' + pct(C.exp_hurdle) + ' a year on cautious growth; "under" means today\'s price is below it.</p>' +
       '<p>Tap any tag for what it means. Tap the row for the full figures and to record your verdict.</p>'; },
@@ -2182,6 +2321,70 @@ Object.assign(HELP, {
   x_chg: () => '<p><b>Change.</b> How far the price has moved over a week, a month and a year. The year\'s figure counts dividends.</p>' +
     '<p>A fall that is nearly all in the past month is one event: find out what happened. A fall spread over the year is a slow loss of favour.</p>'
 });
+/* ---------- a note for every line of the premium desk and of a put's sums ----------
+   The ten tests share one shape: what the line is, the company's own figure and the pass mark, and why it is asked. */
+const PD_WHY = {
+  price: ['The price of one share.', 'A put on a low-priced share ties up little cash, so a small account can sell several, and a low price often moves by a large share of itself. Below the range a company is usually in trouble. Above it, each contract ties up more.'],
+  size: ['What the whole company is worth on the market.', 'Too small, and its options hardly trade. Too large, and its price seldom swings like this.'],
+  traded: ['How many shares change hands on an average day.', 'Heavy trading in the shares usually means options that trade too, with a narrow gap between the buying and the selling price. The file cannot show the options themselves: look at the chain.'],
+  options: ['Whether options are listed on the share at all.', 'Without them there is no put to sell.'],
+  swings: ['Reports call it beta. When the market moves 1%, it says how far this share has tended to move. Prism takes the figure over five years where the file has one, else over two years or one.', 'A put pays well only where the price swings hard. That is also the risk: the swing that pays the premium is the swing that can go through your strike.'],
+  bills: ['Reports call it the current ratio: what the company can turn into cash within a year, set against the bills that fall due in that year.', 'Covered twice over, it can ride out a bad stretch without a rescue.'],
+  debt: ['What the company has borrowed, set against the money its owners have in it. Reports call it debt to equity.', 'A company whose price swings like this and that also owes a lot can be forced to sell shares at the worst moment.'],
+  cash: ['The company\'s cash less everything it has borrowed. Reports call it net cash.', 'With more cash than debt, no lender can push it over.'],
+  shares: ['How much the number of shares changed over the past year.', 'A company that spends more than it earns pays its way by selling new shares, and each sale weighs on the price. Some of that is expected here. A lot of it is how a range breaks.'],
+  runway: ['How long the cash lasts: the cash left after debt, divided by what the company spent beyond its income over the past year.', 'With under two years of cash it will soon have to raise more, usually by selling shares, and the price falls when it does.']
+};
+P_TESTS.forEach(k => { HELP['d_' + k] = b => { const r = rowOf(b); if (!r || !r.prem) return ''; const t = r.prem.t[k];
+  const extra = k === 'runway' && r.prem.runway != null && r.prem.runway < 99 && r.netcash != null && r.fcf < 0 ? ' That is ' + money(Math.max(0, r.netcash)) + ' of cash after debt, against ' + money(-r.fcf) + ' spent beyond its income in a year.' : '';
+  return '<p><b>' + PD[k][0] + '.</b> ' + PD_WHY[k][0] + '</p><p>' + esc(r.sym + PD[k][1](r)) + '. The desk ' + PD[k][2]() + '. ' + (t === true ? 'It passes.' : t === false ? 'It misses this test.' : 'The file cannot say, and a test it cannot answer is not a pass.') + extra + '</p><p>' + PD_WHY[k][1] + '</p>'; }; });
+Object.assign(HELP, {
+  premdesk: () => '<p><b>The premium desk.</b> A different trade from the rest of Prism. Here you do not want to own the company. You sell a put well under the price, keep the premium, and hope never to be handed the shares.</p>' +
+    '<p>It works on a share that swings hard but keeps coming back: its price moves between a floor and a top. The desk looks for companies that swing, trade heavily, have listed options and hold the cash to last ' + C.pd_runway + ' years.</p>' +
+    '<p>Prism can test all that from a file. It cannot see whether the price keeps turning at the same floor: that is on the chart. So read the chart, type the floor and the top under <b>Your range</b>, and Prism will place each new price between them.</p>' +
+    '<p>These are speculative companies, and most of them lose money. A range holds until it breaks, and one break can cost more than many premiums. Being assigned is always possible. Nothing here has been tested, and none of it is advice.</p>',
+  d_drift: () => '<p><b>Sideways, or sliding?</b> What one file can say about where the price has been going.</p>' +
+    '<p><b>Going sideways</b>: within ' + pct(C.pd_drift) + ' over six months and within ' + pct(C.pd_off) + ' of its 200-day average. <b>Sliding</b>: down by more than both. <b>Climbing</b>: up by more than ' + pct(C.pd_drift) + ' over six months and above the average. Anything else gets no reading.</p>' +
+    '<p>It is a first sort, to save you opening every chart. It does not count turns at a floor, and a share that has gone sideways for six months can still break tomorrow.</p>',
+  d_six: b => { const r = rowOf(b), d = r && r.trend6; return '<p><b>Over six months.</b> How far the price has moved in six months, dividends counted.' + (d && d.six != null ? ' ' + esc(r.sym) + ': ' + (d.six < 0 ? 'down ' : 'up ') + pct(Math.abs(d.six)) + '.' : '') + '</p>' +
+    '<p>A share that swings every day but ends six months near where it began has been going back and forth. One that ends far lower has been sliding, whatever its bounces on the way.</p>'; },
+  d_off: b => { const r = rowOf(b), d = r && r.trend6; return '<p><b>Against its 200-day average.</b> Today\'s price set beside its average closing price of the past 200 trading days, about ten months.' + (d && d.off != null ? ' ' + esc(r.sym) + ': ' + pct(Math.abs(d.off)) + (d.off < 0 ? ' below' : ' above') + ' it.' : '') + '</p>' +
+    '<p>A price far under that average is a price that has been falling for months.</p>'; },
+  d_low: () => '<p><b>Is the price at the low end now?</b> Three conditions the playbook waits for before selling a put: the price is in the lowest ' + p0(C.pd_pos) + ' of its range, its RSI is between ' + C.pd_rsi_lo + ' and ' + C.pd_rsi_hi + ', and its change over the week is between down ' + p0(-C.pd_wk_lo) + ' and up ' + p0(C.pd_wk_hi) + '.</p>' +
+    '<p>When all three hold, the row is tagged <b>Low in its range</b>. It says the price is low. It does not say the price has stopped falling.</p>',
+  d_pos: b => { const r = rowOf(b), e = r && r.entry; return '<p><b>Place in its range.</b> How far up its range the price stands: none of the way at the floor, all of the way at the top.</p>' +
+    (e && e.pos != null ? '<p>' + esc(r.sym) + ': ' + (e.broke ? 'under the floor you set, ' + price(e.lo) : p0(Math.min(1, Math.max(0, e.pos))) + ' of the way from ' + price(e.lo) + ' to ' + price(e.hi)) + '. ' + (e.own ? 'That is your own range.' : 'That is the lowest and the highest price of the past year. Type a range of your own, read off the chart, and Prism uses that.') + '</p>' : '') +
+    '<p>The condition holds in the lowest ' + p0(C.pd_pos) + '. A put sold near the floor has the range above it. A put sold near the top has the whole range to fall through.</p>'; },
+  d_rsi: b => { const r = rowOf(b); return '<p><b>RSI.</b> A figure from 0 to 100 that sets recent rises against recent falls. Under 30 a share has been sold hard; over 70 it has been bought hard.' + (r && r.rsi != null ? ' ' + esc(r.sym) + ': ' + Math.round(r.rsi) + '.' : '') + '</p>' +
+    '<p>The playbook waits for ' + C.pd_rsi_lo + ' to ' + C.pd_rsi_hi + ': weak, but not in free fall.</p>'; },
+  d_week: b => { const r = rowOf(b); return '<p><b>This week.</b> The change in the price over the past week.' + (r && r.ret1w != null ? ' ' + esc(r.sym) + ': ' + (r.ret1w < 0 ? 'down ' : 'up ') + pct(Math.abs(r.ret1w)) + '.' : '') + '</p>' +
+    '<p>The playbook waits for a week between down ' + p0(-C.pd_wk_lo) + ' and up ' + p0(C.pd_wk_hi) + '. A harder fall than that is usually news: find out what it was. A jump means the low end has passed.</p>'; },
+  d_short: b => { const r = rowOf(b); return '<p><b>Sold short.</b> The share of the freely traded shares that others have borrowed and sold, betting on a fall.' + (r && r.short != null ? ' ' + esc(r.sym) + ': ' + pct(r.short) + '.' : '') + '</p>' +
+    '<p>The playbook takes ' + p0(C.pd_sh_lo) + ' to ' + p0(C.pd_sh_hi) + ' as a sign of a share that is argued over, which makes for swings and for fat premiums. Above that, many people are sure it will fall. It is a guide and no condition here.</p>'; },
+  d_range: () => '<p><b>Your range.</b> The floor and the top that you read off the company\'s chart: the price it keeps turning up from, and the price it keeps turning down from. Look at three months, six months and a year, and want three turns or more at the floor.</p>' +
+    '<p>Prism cannot see a chart. Once you have typed the two prices it places each new file\'s price between them, in the row and here, and it tells you under "What changed" when the price falls under the floor.</p>' +
+    '<p>Clear both boxes to remove the range. It is remembered from file to file, and saved in your encrypted copy.</p>',
+  d_chain: () => '<p><b>Before you sell a put.</b> The things only a live option chain shows. They are the playbook\'s marks, not Prism\'s findings.</p>' +
+    '<p><b>Days to expiry</b>: ' + C.pd_dte_lo + ' to ' + C.pd_dte_hi + '. <b>Open interest</b> at the strike: over ' + C.pd_oi + ' contracts, so there is someone to trade with. <b>The gap</b> between the buying and the selling price: under ' + p0(C.pd_spread) + ' of the price, or the gap eats the premium. <b>The premium</b>: ' + pct(C.pd_prem) + ' or more of the cash you set aside.</p>' +
+    '<p>Keep the strike under your floor, and do not move it closer to the price to make the premium look better. A put far from the price can still be assigned.</p>',
+  t_drift: b => { const r = rowOf(b), d = r && r.trend6; if (!d || !DRIFT[d.word]) return HELP.d_drift();
+    return '<p><b>' + DRIFT[d.word][1] + '.</b> ' + DRIFTSAY[d.word] + '</p><p>' + esc(r.sym) + ': ' + (d.six < 0 ? 'down ' : 'up ') + pct(Math.abs(d.six)) + ' over six months, and ' + pct(Math.abs(d.off)) + (d.off < 0 ? ' below' : ' above') + ' its 200-day average.</p>'; },
+  t_low: b => { const r = rowOf(b), e = r && r.entry; return '<p><b>Low in its range.</b> The three conditions the playbook waits for all hold: the price is in the lowest ' + p0(C.pd_pos) + ' of its range, its RSI is between ' + C.pd_rsi_lo + ' and ' + C.pd_rsi_hi + ', and its week is between down ' + p0(-C.pd_wk_lo) + ' and up ' + p0(C.pd_wk_hi) + '.</p>' +
+    (e && !e.own ? '<p>The range used is the year\'s low and high. Read the chart and type your own under <b>Your range</b>.</p>' : '') + '<p>It says the price is low. It does not say the price has stopped falling: look at the tag beside it.</p>'; },
+  t_floor: b => { const r = rowOf(b), e = r && r.entry; return '<p><b>Under your floor.</b> The price' + (r ? ', ' + price(r.price) + ',' : '') + ' is below the floor you set' + (e && e.lo ? ', ' + price(e.lo) : '') + '.</p>' +
+    '<p>This is the risk in the trade: a range that breaks. Find out what changed before you sell another put, and look again at any put you have open.</p>'; },
+  t_event: b => { const r = rowOf(b); return '<p><b>One-event risk.</b> ' + (r ? esc(r.sym) + ' is filed under ' + esc(r.industry) + '. ' : '') + 'Prices in that industry often turn on a single event: a trial result, or a regulator\'s decision.</p>' +
+    '<p>A price that jumps or collapses on one day\'s news is not a range, however often it has swung before. Find out what is due, and when, before you sell a put that runs past it.</p>'; },
+  putbox: () => '<p><b>A put on it: the sums.</b> Type a strike, the premium for one share and the day it expires, all read off the option chain at your broker. Prism works out what the put pays and what it risks.</p>' +
+    '<p>When you sell a put you promise to buy the shares at the strike if the buyer asks. You are paid the premium for that promise, and you set aside the cash to keep it.</p>' +
+    '<p>Prism has no option prices and never suggests a strike. It only does the sums for the one you type. They are kept for this company, so each new file can set them against the new price.</p>',
+  u_got: () => '<p><b>You take in.</b> The premium for one share, times 100 shares a contract, times the number of contracts. It is yours whatever happens next.</p>',
+  u_cash: () => '<p><b>You set aside.</b> The strike, times 100 shares a contract, times the number of contracts: what you would pay if the shares were put to you. A cash-secured put keeps that much cash waiting.</p>',
+  u_cycle: () => '<p><b>The premium pays.</b> The premium as a share of the cash set aside, for the days until the put expires.</p><p>The playbook looks for ' + pct(C.pd_prem) + ' or more on a premium-desk company. A high figure is not a gift: it is what buyers pay to pass the risk to you.</p>',
+  u_year: () => '<p><b>Carried over a year.</b> The same rate stretched to a year: the premium as a share of the cash, times 365, divided by the days to expiry.</p><p>It supposes you could sell the same put, at the same premium, again and again, and never be assigned. Nobody can count on that. Use it only to compare one put with another.</p>',
+  u_even: () => '<p><b>Break-even if assigned.</b> The strike less the premium. If the shares are put to you, this is what they really cost you. Under this price you are losing money.</p>',
+  u_worst: () => '<p><b>The most you can lose.</b> What you lose if the company fails and the shares fall to nothing: the break-even price, times the shares.</p><p>It is rare, and it is the true size of the bet. A company with cash for only a few years is not a safe place to forget this.</p>'
+});
 const pop = document.createElement('div'); pop.id = 'helpPop'; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Help note'); document.body.appendChild(pop);
 let popFor = null;
 const hideHelp = () => { pop.hidden = true; popFor = null; };
@@ -2218,7 +2421,8 @@ function render() {
     '<optgroup label="Businesses worth owning">' + (canA ? '<option value="sale">A-list on sale (' + cnt('sale') + ')</option><option value="put">Put desk (' + cnt('put') + ')</option><option value="A">The whole A-list (' + cnt('A') + ')</option>' : '<option value="x" disabled>The A-list needs columns this file lacks</option>') + '</optgroup>' +
     '<optgroup label="Cheap and out of favor"><option value="">' + (k === 5 ? 'Yes to all five questions' : k ? 'Yes to the ' + (k === 1 ? 'one question' : k + ' questions') + ' you require' : 'Every scored company') + ' (' + cnt('') + ')</option>' +
     (k > 1 ? '<option value="near">Near misses: one question short (' + cnt('near') + ')</option>' : '') + '</optgroup>' +
-    (RES.can.moon ? '<optgroup label="Long shots"><option value="moon">Moonshots (' + cnt('moon') + ')</option></optgroup>' : '') +
+    (RES.can.moon || RES.can.prem || OLDER ? '<optgroup label="Long shots">' + (RES.can.moon ? '<option value="moon">Moonshots (' + cnt('moon') + ')</option>' : '') +
+      (RES.can.prem ? '<option value="prem">Premium desk (' + cnt('prem') + ')</option>' : OLDER ? '<option value="x2" disabled>Premium desk: load your file again</option>' : '') + '</optgroup>' : '') +
     '<optgroup label="Nine named lists">' + LISTS.map(id => '<option value="' + id + '">' + LI[id][0] + ' (' + n(base5.filter(r => r.lists.includes(id)).length) + ')</option>').join('') + '</optgroup>';
   $('show').value = view;
   let rows = viewRows(base, view);
@@ -2229,7 +2433,8 @@ function render() {
   /* names that were not on this list in the reader's previous file */
   NEW = new Set(); let since = '';
   const hk = view === '' ? 'all' : view, H = S.hist;
-  const comparable = !(AVIEW[view] || view === 'moon') || (H && H.prev && H.prev.can && H.prev.can[view === 'moon' ? 'moon' : 'grade'] && (view === 'moon' || H.prev.rv === RULES_V));   /* the earlier file must have been able to make this list, under the same rules */
+  const ownTests = view === 'moon' || view === 'prem';
+  const comparable = !(AVIEW[view] || ownTests) || (H && H.prev && H.prev.can && H.prev.can[ownTests ? view : 'grade'] && (ownTests || H.prev.rv === RULES_V));   /* the earlier file must have been able to make this list, under the same rules */
   if (H && H.prev && !m.example && H.cur.date === m.date && H.prev.m[hk] && H.cur.m[hk] && comparable) { const old = new Set(H.prev.m[hk]); H.cur.m[hk].forEach(x => { if (!old.has(x)) NEW.add(x); });
     const a = Array.from(NEW), where = view === '' ? ' on the all-five list' : ' here';
     since = ' Since your last file (' + day(H.prev.date) + '), ' + (a.length ? a.length + (a.length === 1 ? ' name is' : ' names are') + ' new' + where + ': ' + a.slice(0, 12).join(', ') + (a.length > 12 ? '…' : '') + '.' : 'no name is new' + where + '.'); }
@@ -2243,6 +2448,8 @@ function render() {
     lede = 'Graded on the business alone, whatever the price: high returns on capital for five years, ' + C.a_years + ' straight profitable years, growing sales, profits that arrive as cash, a steady share count and little debt. Banks and insurers have six tests of their own. Open a row to put a company on your A-list or take it off.'; }
   else if (view === 'moon') { title = n(rows.length) + (one ? ' moonshot' : ' moonshots');
     lede = 'Small companies growing fast that can pay their own way for now: sales up ' + pct(C.moon_growth) + ' or more, a gross margin of at least ' + pct(C.moon_gm) + ', more cash than debt and at least ' + C.moon_runway + ' years of cash. Most companies like these disappoint. Prism can check survival, not the story.'; }
+  else if (view === 'prem') { title = cntc + ' on the premium desk';
+    lede = 'Volatile, heavily traded companies with listed options and the cash to last, for selling puts for the premium. A file cannot show a range: read each chart. A range holds until it breaks, and one break can cost more than many premiums.'; }
   else if (view === 'near') { title = cntc + (one ? ' misses' : ' miss') + ' just one question'; lede = 'Each one answers yes to every question but one. Its row names the one it misses.'; }
   else if (view) { title = cntc + ': ' + LI[view][0]; lede = LI[view][1] + ' Every company in this situation is listed, and its row says how it answered the five questions.'; }
   else { title = k === 5 ? cntc + (one ? ' passes' : ' pass') + ' all five questions' : k ? cntc + (one ? ' passes' : ' pass') + ' the ' + (k === 1 ? 'question' : k + ' questions') + ' you require' : cntc + ' scored';
@@ -2251,9 +2458,9 @@ function render() {
     if (k) lede += ' That is ' + cnt('') + ' of ' + n(base5.length) + ' eligible companies.'; }
   $('tblTitle').textContent = title; $('lede').textContent = lede + since;
   /* one worry, many names: say so when one sector fills a large part of a list of things to buy or sell puts on */
-  const cw = view === 'sale' || view === 'put' || view === 'moon' ? crowd(viewRows(base, view), C) : null, low = x => x.split(' - ').reverse().join(' ').toLowerCase();
+  const cw = view === 'sale' || view === 'put' || view === 'moon' || view === 'prem' ? crowd(viewRows(base, view), C) : null, low = x => x.split(' - ').reverse().join(' ').toLowerCase();
   $('crowd').hidden = !cw;
-  if (cw) $('crowd').textContent = cw.count + ' of the ' + cw.of + ' are ' + low(cw.sector) + ' companies' + (cw.inds.length ? ', including ' + cw.inds.map(x => x[1] + ' in ' + low(x[0])).join(' and ') : '') + '. ' + (view === 'put' ? 'Selling puts on' : 'Buying') + ' several of them is one bet, not several.';
+  if (cw) $('crowd').textContent = cw.count + ' of the ' + cw.of + ' are ' + low(cw.sector) + ' companies' + (cw.inds.length ? ', including ' + cw.inds.map(x => x[1] + ' in ' + low(x[0])).join(' and ') : '') + '. ' + (view === 'put' || view === 'prem' ? 'Selling puts on' : 'Buying') + ' several of them is one bet, not several.';
   drawDigest();
   const hint = [];
   if (k < 5) hint.push(k + ' of 5 questions required');
@@ -2264,6 +2471,9 @@ function render() {
   if (S.ui.showRej) hint.push('rejected companies shown');
   $('askHint').textContent = hint.length ? ' · ' + hint.join(' · ') : '';
   drawTable(rows);
+  { const by = {}; RES.rows.forEach(r => { if (r.country && !/^(united states|usa|us)$/i.test(r.country)) by[r.country] = (by[r.country] || 0) + 1; });
+    const top = Object.keys(by).sort((a, b) => by[b] - by[a]);
+    $('noCountryHint').textContent = 'separated by commas, spelled as in your file' + (top.length ? '. It has: ' + top.slice(0, 10).join(', ') + (top.length > 10 ? ' and ' + (top.length - 10) + ' more' : '') : ''); }
   drawWatch(); drawResearch(); drawCard(); drawAside(base5); drawLook(); drawHow();
   ['pool', 'sort'].forEach(id => { $(id).value = String(S.ui[id]); }); $('hideWarn').checked = S.ui.hideWarn; $('showRej').checked = S.ui.showRej; $('tierB').checked = !!S.tierB;
 }
@@ -2345,6 +2555,9 @@ function noCeil(r) {
 /* a tag in a row: a small button that opens the note for it (works by touch, where a hover note does not) */
 const tag = (cls, key, text, r) => '<button type="button" class="pill ' + cls + ' tip" data-h="' + key + '" data-sym="' + esc(r.sym) + '">' + esc(text) + '</button>';
 const trendPill = r => r.trend === 'down' ? tag('mute', 't_down', 'Falling', r) : r.trend === 'up' ? tag('mute', 't_up', 'Rising', r) : '';
+/* on the premium desk: what the file says of the price over six months, in a word */
+const DRIFT = {sideways: ['good', 'Going sideways'], sliding: ['warn', 'Sliding'], climbing: ['mute', 'Climbing']};
+const drift = r => r.trend6 && DRIFT[r.trend6.word] ? tag(DRIFT[r.trend6.word][0], 't_drift', DRIFT[r.trend6.word][1], r) : '';
 /* why a company is on the A-list when it did not pass all six tests */
 function gradeLine(r) {
   const miss = r.a && r.a.yes < 6 ? r.a.no.concat(r.a.unk).map(k => atName(r, k)).join(', ') : '';
@@ -2373,6 +2586,16 @@ function found(r) {
     else if (r.slipping === 'steady') pills.push(tag('good', 't_slip', 'Holding up', r));
     else if (r.slipping === 'one') pills.push(tag('mute', 't_slip', 'One weak spot', r));
     if (view !== 'A' && trendPill(r)) pills.push(trendPill(r));
+  } else if (view === 'prem') { const e = r.entry, a = [], yrs = r.prem.runway;
+    if (r.atr != null && r.price > 0) a.push('moves about ' + p0(r.atr / r.price) + ' a day');
+    if (yrs != null) a.push(yrs >= 99 ? 'earns its own cash' : 'cash for ' + (yrs >= 10 ? 'over 10' : yrs.toFixed(1).replace(/\.0$/, '')) + ' years');
+    if (a.length) h += '<div class="ans">' + esc(capFirst(a.join(' · '))) + '</div>';
+    h += '<div class="also">' + esc((e.broke ? 'Under your floor of ' + price(e.lo) : e.pos == null ? 'No range in the file' : p0(Math.min(1, Math.max(0, e.pos))) + ' of the way up ' + (e.own ? 'your range, ' + price(e.lo) + ' to ' + price(e.hi) : 'its year\'s range')) +
+      (r.ret1w != null ? ' · ' + (r.ret1w < 0 ? 'down ' : 'up ') + p0(Math.abs(r.ret1w)) + ' this week' : '')) + '</div>';
+    if (drift(r)) pills.push(drift(r));
+    if (e.broke) pills.push(tag('bad', 't_floor', 'Under your floor', r)); else if (e.ready) pills.push(tag('mute', 't_low', 'Low in its range', r));
+    if (r.prem.event) pills.push(tag('warn', 't_event', 'One-event risk', r));
+    if (r.earnIn != null && r.earnIn >= 0 && r.earnIn <= C.put_earn) pills.push(tag('warn', 't_earn', 'Earnings in ' + r.earnIn + (r.earnIn === 1 ? ' day' : ' days'), r));
   } else if (view === 'moon') {
     h += '<div class="ans">Sales up ' + p0(r.revg) + ' · gross margin ' + p0(r.gm) + '</div><div class="also">' + (r.runway >= 99 ? 'Earns its own cash' : 'Cash for ' + (r.runway >= 10 ? 'over 10' : r.runway.toFixed(1).replace(/\.0$/, '')) + ' years at today\'s spending') + ' · share count ' + (r.sh < 0 ? 'down ' + p0(-r.sh) : 'up ' + p0(r.sh)) + '</div>';
     if (trendPill(r)) pills.push(trendPill(r));
@@ -2672,6 +2895,108 @@ function priceBox(r) {
   h += '<p class="note">These are sums and facts from one file. Prism does not forecast and does not say what a share is worth. Nothing in this box plays a part in any list.</p>';
   return h + '</details>';
 }
+/* ---------- the premium desk: a company's box, and the sums of a put ----------
+   The desk comes from a playbook the owner brought (see premOf in the engine). A company's detail gets a box with the
+   ten tests, what the file says of the price's drift, whether it is at the low end now, and two fields for a range of
+   the reader's own, read off the chart: Prism cannot see a range, so the reader supplies it, and each new file then
+   says where the price stands in it. A second box works the sums of a put that the reader types in. Prism has no
+   option prices and never suggests a strike. */
+const rangeOf = sym => { const a = S.rng[sym]; return Array.isArray(a) && a[0] > 0 && a[1] > a[0] ? a : null; };
+const NOFIG = 'no figure in the file';
+/* the ten tests: the name that opens the note, what stands after it for this company, and the pass mark in words */
+const PD = {
+  price: ['Share price', r => ': ' + (r.price == null ? NOFIG : price(r.price)), () => 'needs ' + price(C.pd_pmin) + ' to ' + price(C.pd_pmax)],
+  size: ['Market value', r => ': ' + (r.cap == null ? NOFIG : money(r.cap)), () => 'needs ' + money(C.pd_cmin) + ' to ' + money(C.pd_cmax)],
+  traded: ['Shares traded', r => ' on an average day: ' + (r.vol == null ? NOFIG : sgBig(r.vol)), () => 'needs ' + sgBig(C.pd_vol)],
+  options: ['Listed options', r => ': ' + (r.opt == null ? NOFIG : /^y/i.test(r.opt) ? 'yes' : 'none'), () => 'needs them'],
+  swings: ['How hard it swings', r => ': ' + (r.prem.beta == null ? NOFIG : r.prem.beta.toFixed(1) + ' times as hard as the market'), () => 'needs ' + C.pd_beta + ' times'],
+  bills: ['Bills due this year', r => ': ' + (r.cr == null ? NOFIG : 'covered ' + r.cr.toFixed(1) + ' times'), () => 'needs ' + C.pd_cr + ' times'],
+  debt: ['Debt', r => ': ' + (r.de == null ? NOFIG : r.de < 0 ? 'more than its owners\' money' : p0(r.de) + ' of its owners\' money'), () => 'needs ' + p0(C.pd_de) + ' or less'],
+  cash: ['More cash than debt', r => ': ' + (r.netcash == null ? NOFIG : r.netcash > 0 ? money(r.netcash) + ' more' : 'no, it owes ' + money(-r.netcash) + ' more than it holds'), () => 'needs more cash'],
+  shares: ['Share count', r => ' change in a year: ' + (r.sh == null ? NOFIG : pct(r.sh)), () => 'needs ' + pct(C.pd_dil) + ' or less'],
+  runway: ['Cash to last', r => ': ' + (r.prem.runway == null ? NOFIG : r.prem.runway >= 99 ? 'it earns its own cash' : r.prem.runway.toFixed(1) + ' years at today\'s spending'), () => 'needs ' + C.pd_runway + ' years']
+};
+/* when the box is offered: for a company on the desk, close to it, or given a range; and for any company while the desk is the list on show */
+const premShown = r => RES.can.prem && !!r.prem && r.scored && (r.prem.on || r.prem.yes >= P_TESTS.length - 2 || !!rangeOf(r.sym) || viewNow() === 'prem');
+const DRIFTSAY = {
+  sideways: 'Over six months the price has ended close to where it began, and it sits near its long average. For a share that moves this much in a day, that is a lot of travel for little distance: the pattern this desk looks for. Now read its chart. Three or more turns at the same floor make a range, and one file cannot count them.',
+  sliding: 'The price is well down over six months and well under its long average. Lower highs and lower lows are the pattern to stay away from: each floor has given way to a lower one, and the premium is pay for that risk.',
+  climbing: 'The price is well up over six months. A climb like that is often one piece of news, and what went up on news can come down the same way. A range has not formed.'
+};
+function premBox(r) {
+  if (!premShown(r)) return '';
+  const sym = esc(r.sym), key = 'pd:' + r.sym, P = r.prem, T = P.t, e = r.entry, d = r.trend6, rg = rangeOf(r.sym), mark = v => v === true ? '✓' : v === false ? '✗' : '?';
+  const gist = [P.on ? 'On the desk' : P.yes + ' of ' + P_TESTS.length + ' tests'];
+  if (DRIFT[d.word]) gist.push(DRIFT[d.word][1].toLowerCase()); if (e.broke) gist.push('under your floor'); else if (e.ready) gist.push('low in its range');
+  let h = '<details class="dbox fold" data-prem="' + sym + '" data-keep="' + esc(key) + '"' + keepOpen(key, viewNow() === 'prem' || !!rg) + '><summary>Is it one for the premium desk?' + hb('premdesk') + '<span style="margin-left:6px;font:400 13px var(--body);color:var(--fg2)">' + esc(gist.join(' · ')) + '</span></summary>';
+  h += '<p class="note">Ten tests of a company to sell puts on for the premium: it swings, it trades, and it has the cash to last. Whether the business is any good plays no part.' + (P.on ? '' : P.no.length ? ' <b>It misses ' + P.no.length + '.</b>' : ' The file cannot answer ' + P.unk.length + ', and a test it cannot answer is not a pass.') + ' Tap a name for what it means.</p>';
+  h += '<div class="kv w">' + P_TESTS.map(k => '<span>' + tipFor(r, 'd_' + k, PD[k][0]) + esc(PD[k][1](r)) + '</span><b>' + mark(T[k]) + '</b><i>' + esc(PD[k][2]()) + '</i>').join('') + '</div>';
+  if (P.event) h += '<p class="note"><span class="pill warn">One-event risk</span> ' + esc(r.industry) + ' prices often turn on a single trial result or a regulator\'s decision. A price that jumps or collapses on one event is not a range.</p>';
+  /* sideways, or sliding: what one file can say */
+  const way = x => (x < 0 ? 'down ' : 'up ') + pct(Math.abs(x));
+  h += '<h5>Sideways, or sliding?' + hbs('d_drift', r.sym) + '</h5><ul class="plain">' +
+    '<li>' + tipFor(r, 'd_six', 'Over six months') + ': ' + (d.six == null ? NOFIG : way(d.six)) + (d.three != null ? '. Over three months: ' + way(d.three) : '') + '.</li>' +
+    '<li>' + tipFor(r, 'd_off', 'Against its 200-day average') + ': ' + (d.off == null ? NOFIG : pct(Math.abs(d.off)) + (d.off < 0 ? ' below it' : ' above it')) + '.</li></ul>' +
+    '<p class="note">' + (DRIFT[d.word] ? '<span class="pill ' + DRIFT[d.word][0] + '">' + DRIFT[d.word][1] + '</span> ' + DRIFTSAY[d.word] : d.six == null || d.off == null ? 'The file lacks one of the two figures, so Prism has no reading. Read the chart.' : '<span class="pill mute">No clear reading</span> The two figures point different ways. Read the chart.') + '</p>';
+  /* the low end, now */
+  const cond = [['d_pos', 'Place in its range', ': ' + (e.pos == null ? 'no range to place it in' : e.broke ? 'under your floor of ' + price(e.lo) : p0(Math.min(1, Math.max(0, e.pos))) + ' of the way up ' + (e.own ? 'your range, ' + price(e.lo) + ' to ' + price(e.hi) : 'the year\'s range, ' + price(e.lo) + ' to ' + price(e.hi))), e.c.low, 'the lowest ' + p0(C.pd_pos)],
+    ['d_rsi', 'RSI', ': ' + (r.rsi == null ? NOFIG : String(Math.round(r.rsi))), e.c.rsi, C.pd_rsi_lo + ' to ' + C.pd_rsi_hi],
+    ['d_week', 'This week', ': ' + (r.ret1w == null ? NOFIG : way(r.ret1w)), e.c.week, 'down ' + p0(-C.pd_wk_lo) + ' to up ' + p0(C.pd_wk_hi)]];
+  const held = cond.filter(x => x[3] === true).length;
+  h += '<h5>Is the price at the low end now?' + hbs('d_low', r.sym) + '</h5><p class="note">' + (e.broke ? '<span class="pill bad">Under your floor</span> The price is below the floor you set. A range that breaks is the risk in this trade: find out what changed before you sell another put.' : e.ready ? '<span class="pill mute">Low in its range</span> All three conditions hold.' : held + ' of 3 conditions hold.') + '</p>' +
+    '<div class="kv w">' + cond.map(x => '<span>' + tipFor(r, x[0], x[1]) + esc(x[2]) + '</span><b>' + (x[3] == null ? '?' : x[3] ? 'yes' : 'not now') + '</b><i>' + esc(x[4]) + '</i>').join('') + '</div>' +
+    '<p class="note">' + tipFor(r, 'd_short', 'Sold short') + ': ' + (r.short == null ? NOFIG : pct(r.short) + ' of the shares that trade') + '. A guide, not a condition.</p>';
+  /* the reader's own range */
+  h += '<h5>Your range' + hbs('d_range', r.sym) + '</h5><div class="rv myp"><span>Floor</span><input type="text" inputmode="decimal" data-rng="' + sym + '" data-i="0" value="' + (rg ? rg[0].toFixed(2) : '') + '" placeholder="A price" aria-label="The floor of your range for ' + sym + '" autocomplete="off">' +
+    '<span>Top</span><input type="text" inputmode="decimal" data-rng="' + sym + '" data-i="1" value="' + (rg ? rg[1].toFixed(2) : '') + '" placeholder="A price" aria-label="The top of your range for ' + sym + '" autocomplete="off"></div>' +
+    '<p class="note">' + (rg ? 'With each new file Prism says where the price stands between the two, and tells you when it falls under the floor.' : 'Read them off its chart: the price it keeps turning up from, and the price it keeps turning down from. Prism then places each new price between the two.') + '</p>';
+  /* what only an option chain shows */
+  h += '<h5>Before you sell a put' + hbs('d_chain', r.sym) + '</h5><p class="note">The file has no option prices. In the option chain at your broker, check the days to expiry (' + C.pd_dte_lo + ' to ' + C.pd_dte_hi + '), the open interest at your strike (over ' + C.pd_oi + '), the gap between the buying and the selling price (under ' + p0(C.pd_spread) + ' of the price), and what the premium pays on the cash you set aside (' + pct(C.pd_prem) + ' or more). Keep the strike under your floor. ' +
+    (r.earn && r.earnIn != null && r.earnIn >= 0 ? 'Next results: ' + day(r.earn) + ', ' + inDays(r.earnIn) + '. A put that expires after that day carries whatever they bring. ' : '') + 'Prism never suggests a strike.</p>';
+  h += '<p class="note">These marks came from a playbook and are starting points: none has been tested. Being assigned is always possible, and one fall through the floor can cost more than many premiums.</p>';
+  return h + '</details>';
+}
+/* A put the reader is weighing, or has sold: strike, premium a share, the day it expires, contracts. */
+const putOf = sym => { const o = S.puts[sym]; return o && typeof o === 'object' ? o : null; };
+const putShown = r => r.price > 0 && !(r.opt && /^n/i.test(r.opt)) && (!!putOf(r.sym) || !!r.put || !!(r.prem && r.prem.on && RES.can.prem));
+const PUTLINE = [['u_got', 'You take in'], ['u_cash', 'You set aside'], ['u_cycle', 'The premium pays'], ['u_year', 'Carried over a year'], ['u_even', 'Break-even if assigned'], ['u_worst', 'The most you can lose']];
+function putBox(r) {
+  if (!putShown(r)) return '';
+  const sym = esc(r.sym), key = 'put:' + r.sym, o = putOf(r.sym) || {}, days = o.x ? daysBetween(DATA.meta.date, o.x) : null, x = putSums(o.k, o.p, days, o.n || 1), rg = rangeOf(r.sym), desk = !!(r.prem && r.prem.on);
+  const f = (lab, k, val, ph, type) => '<label class="f">' + lab + '<input type="' + (type || 'text') + '"' + (type ? '' : ' inputmode="decimal"') + ' data-put="' + sym + '" data-k="' + k + '" value="' + esc(val == null ? '' : val) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + ' autocomplete="off"></label>';
+  let h = '<details class="dbox fold" data-putbox="' + sym + '" data-keep="' + esc(key) + '"' + keepOpen(key, !!putOf(r.sym)) + '><summary>A put on it: the sums' + hb('putbox') + '<span style="margin-left:6px;font:400 13px var(--body);color:var(--fg2)">' + (x ? esc('Pays ' + pct(x.cycle) + ' on the cash set aside · break-even ' + price(x.even)) : 'Type a strike and a premium from the option chain') + '</span></summary>';
+  h += '<div class="fields">' + f('Strike, $', 'k', o.k > 0 ? (+o.k).toFixed(2) : '', 'Such as ' + (r.price * 0.85).toFixed(r.price < 20 ? 1 : 0)) + f('Premium for one share, $', 'p', o.p >= 0 && o.p !== '' && o.p != null ? (+o.p).toFixed(2) : '', '') + f('Expires', 'x', o.x || '', '', 'date') + f('Contracts', 'n', o.n > 0 ? o.n : 1, '') + '</div>';
+  if (!x) h += '<p class="note">' + (o.k > 0 && o.p != null && o.p !== '' && !o.x ? 'Choose the day it expires.' : o.x && !(days > 0) ? 'That day is not after the day of your file (' + day(DATA.meta.date) + ').' : o.k > 0 && o.p >= o.k ? 'A premium cannot be as large as the strike.' : 'Read a strike and its premium off the option chain at your broker, and type them here. Prism has no option prices and never suggests a strike.') + '</p>';
+  else { const val = {u_got: money(x.got), u_cash: money(x.cash), u_cycle: pct(x.cycle) + ' of that cash, in ' + days + (days === 1 ? ' day' : ' days'), u_year: pct(x.year) + ' a year, if it could be repeated', u_even: price(x.even), u_worst: money(x.worst)};
+    h += '<div class="kv" style="max-width:520px">' + PUTLINE.map(l => '<span>' + tipFor(r, l[0], l[1]) + '</span><b>' + esc(val[l[0]]) + '</b><i></i>').join('') + '</div>';
+    const a = [], gap = o.k / r.price - 1;
+    a.push('The strike is ' + (Math.abs(gap) < 0.0005 ? 'at' : pct(Math.abs(gap)) + (gap < 0 ? ' below' : ' above')) + ' today\'s price of ' + price(r.price) + '.' + (gap >= 0 ? ' At or above the price, a put is likely to be assigned.' : ''));
+    if (rg) a.push(o.k < rg[0] ? 'It is under your floor of ' + price(rg[0]) + '.' : o.k === rg[0] ? 'It is at your floor of ' + price(rg[0]) + '.' : '<b>It is above your floor of ' + price(rg[0]) + '</b>: a fall to the floor would see you assigned.');
+    if (r.earn && r.earnIn != null && r.earnIn >= 0) a.push(r.earnIn <= days ? '<b>Results are due ' + day(r.earn) + ', before it expires.</b>' : 'No results are due before it expires.');
+    if (desk) { a.push(days >= C.pd_dte_lo && days <= C.pd_dte_hi ? 'Its ' + days + ' days are inside the ' + C.pd_dte_lo + ' to ' + C.pd_dte_hi + ' of the playbook.' : 'Its ' + days + ' days are outside the ' + C.pd_dte_lo + ' to ' + C.pd_dte_hi + ' of the playbook.');
+      a.push(x.cycle >= C.pd_prem ? 'The premium meets the playbook\'s ' + pct(C.pd_prem) + ' of the cash set aside.' : 'The premium is under the playbook\'s ' + pct(C.pd_prem) + ' of the cash set aside. Do not move the strike closer to the price to reach it.'); }
+    if (r.ceiling) a.push('Break-even of ' + price(x.even) + ' against an entry ceiling of ' + price(r.ceiling) + ': ' + (x.even <= r.ceiling ? 'under it.' : 'over it.'));
+    h += '<ul class="plain">' + a.map(t => '<li>' + t + '</li>').join('') + '</ul>'; }
+  h += '<p class="note">' + (x ? '"Carried over a year" supposes the same put can be sold again and again at the same premium. It is a way to compare puts, not what you will earn. ' : '') + 'Fees and tax are left out. One fall through the strike can cost more than many premiums.</p>';
+  return h + '</details>';
+}
+/* After a put's figures are typed: only that box is drawn again, wherever it is on show. */
+function putPatch(sym) {
+  const r = BY[sym]; if (!r) return; hideHelp();
+  document.querySelectorAll('details[data-putbox]').forEach(box => { if (box.dataset.putbox !== sym) return;
+    const act = document.activeElement, at = act && box.contains(act) && act.dataset.k ? act.dataset.k : null;
+    const tmp = document.createElement('div'); tmp.innerHTML = putBox(r); const nb = tmp.firstElementChild; if (!nb) return;
+    nb.open = true; box.replaceWith(nb);
+    if (at) { const el = nb.querySelector('[data-put][data-k="' + at + '"]'); if (el) el.focus(); } });
+}
+/* Draws the page again and puts back what was being typed into a verdict: a range changes rows as well as boxes, so
+   the whole page is drawn, and a thesis half written must not be lost to it. */
+function redrawKeepingForms(fn) {
+  const where = box => box.dataset.vform + '|' + (box.closest('#lookOut') ? 'look' : 'list'), keep = {};
+  document.querySelectorAll('[data-vform]').forEach(box => { const o = {}; box.querySelectorAll('[data-vf]').forEach(el => { o[el.dataset.vf] = el.value; }); keep[where(box)] = o; });
+  fn();
+  document.querySelectorAll('[data-vform]').forEach(box => { const o = keep[where(box)]; if (o) box.querySelectorAll('[data-vf]').forEach(el => { if (o[el.dataset.vf] != null) el.value = o[el.dataset.vf]; }); });
+}
 /* ---------- take it to a chat ----------
    The owner's direction of 2026-11-28: Prism should take him as far as a file can, at no cost, and he digs on from
    there in a chat with an AI he already pays for. So an opened company can hand itself over: one block of plain text
@@ -2731,6 +3056,17 @@ function chatBrief(r) {
     li('Analysts' + (f.n != null ? ' (' + f.n + ' follow it)' : '') + ' expect' + (s ? ' sales to ' + twoYears(f.salesNow, f.salesNext, 'grow', 'fall') : '') + (e ? (s ? ', and' : '') + ' profit per share to ' + twoYears(f.epsNow, f.epsNext, 'rise', 'fall') : '') + '.'); }
   { const mine = lad.rungs.filter(x => x.k === 'mine');
     if (mine.length) li('Prices I am weighing: ' + mine.map(x => price(x.p) + (x.needs != null ? ' (' + (x.needs < -0.0005 ? 'fair even if cash and earnings shrink ' + (x.needs <= -0.15 ? 'more than 15%' : pct(-x.needs)) : 'needs growth of ' + needTxt(x.needs)) + ' a year' + (x.earn != null ? '; would earn ' + earnTxt(x.earn) + ' a year' + (x.pay != null ? ', or ' + earnTxt(x.pay) + ' with stock pay counted' : '') : '') + ')' : '')).join('; ') + '.'); }
+  /* a company on the premium desk: the ten tests in a line, where the price has been, the reader's range and put */
+  const desk = !!(RES.can.prem && r.prem && r.prem.on), rg = rangeOf(r.sym), pt = putOf(r.sym);
+  if (desk) { const e = r.entry, d = r.trend6, way = x => (x < 0 ? 'down ' : 'up ') + pct(Math.abs(x));
+    sec('FOR SELLING PUTS FOR THE PREMIUM (I do not want to own it)');
+    li('It passes my ten tests for that: a share price of ' + price(r.price) + ', ' + sgBig(r.vol) + ' shares traded a day, listed options, a beta of ' + r.prem.beta.toFixed(1) + ', bills due this year covered ' + r.cr.toFixed(1) + ' times, debt of ' + p0(r.de) + ' of its owners\' money, and ' + (r.prem.runway >= 99 ? 'it earns its own cash' : 'cash after debt for ' + r.prem.runway.toFixed(1) + ' years at today\'s spending') + '.');
+    if (d.six != null && d.off != null) li('Over six months the price is ' + way(d.six) + (d.three != null ? ' (three months: ' + way(d.three) + ')' : '') + ', and it is ' + pct(Math.abs(d.off)) + (d.off < 0 ? ' below' : ' above') + ' its 200-day average. My screener reads that as ' + (DRIFT[d.word] ? DRIFT[d.word][1].toLowerCase() : 'no clear direction') + '.');
+    if (rg) li('From its chart I take its range to be ' + price(rg[0]) + ' to ' + price(rg[1]) + '. ' + (e.broke ? 'Today\'s price is under that floor.' : 'Today\'s price is ' + p0(Math.min(1, Math.max(0, e.pos))) + ' of the way up it.'));
+    if (r.rsi != null || r.short != null) li([r.rsi != null ? 'RSI ' + Math.round(r.rsi) : '', r.short != null ? pct(r.short) + ' of the traded shares are sold short' : ''].filter(Boolean).join('; ') + '.');
+    if (r.prem.event) li('It is in an industry where prices often turn on a single event.'); }
+  { const days = pt && pt.x ? daysBetween(DATA.meta.date, pt.x) : null, x = pt ? putSums(pt.k, pt.p, days, pt.n || 1) : null;
+    if (x) { if (!desk) sec('A PUT I AM WEIGHING'); li('A put I am weighing: strike ' + price(pt.k) + ', premium ' + price(pt.p) + ' a share, expiring ' + day(pt.x) + ' (' + days + ' days). It pays ' + pct(x.cycle) + ' on the cash set aside, and breaks even at ' + price(x.even) + '.'); } }
   /* the signs of its latest report, and its standing in its industry */
   { const x = signsOf(r), rows = x.file.filter(s => s.now != null);
     if (rows.length) { sec('HOW THE BUSINESS IS DOING' + (x.period ? ', by its latest results (the period to ' + day(x.period) + (x.out ? ', out ' + day(x.out) : '') + ')' : ''));
@@ -2752,6 +3088,9 @@ function chatBrief(r) {
     if (a.length) { sec('CAUTIONS'); a.forEach(li); } }
   /* the questions the file cannot answer: first those that what was found points at, then the ones always worth asking */
   const first = [], Q = t => first.push(t), deep = st.below != null && st.below >= 0.25;
+  if (desk) { Q('Has the price really been moving in a range' + (rg ? ', between about ' + price(rg[0]) + ' and ' + price(rg[1]) : '') + ', or has each low been lower than the last? How many times in the past year has it turned up from the same level?');
+    Q('How long will its cash last, and when is it likely to raise more? Has it filed to sell shares, or said that it will?');
+    Q('Is any single event due in the next two months that could move the price sharply: results, a trial or a ruling, a financing, a contract, a lock-up ending?'); }
   if (st.afterResults != null) Q('Why did the price fall? The lowest price of the year came ' + afterWords(st.afterResults) + (r.lastearn ? ' (' + day(r.lastearn) + ')' : '') + '. What did the company report, and what did it say about the year ahead?');
   else if (deep || (r.ret1m != null && r.ret1m <= -0.15)) Q('Why has the price fallen' + (deep ? ' ' + pct(st.below) + ' from its high' : ' so far in a month') + '? Was it one event or a slow loss of favour, and has anything changed in the business itself?');
   if (r.flags.includes('qdown')) Q('Operating profit fell ' + pct(-r.oigq) + ' in the latest quarter, though it is up over the year. What changed in that quarter, and is it likely to last?');
@@ -3069,9 +3408,9 @@ function gateBox(r, k) {
 function detailHTML(r) {
   const v = S.verdicts[r.sym] || {};
   let h = '<div style="display:flex;flex-direction:column;gap:10px"><div><b>' + esc(r.sym) + '</b> · ' + esc(r.name || '') + ' · ' + esc(r.sector || '') + (r.industry ? ', ' + esc(r.industry) : '') + ' · ' + money(r.cap) + ' market value · ' + price(r.price) + ' a share</div>' + diveLine(r) + chatBox(r);
-  if (!r.scored) h += '<div class="dbox"><h4><span class="pill mute">Set aside</span>' + ASIDE[r.aside] + '</h4><p class="note">' + ASIDE_WHY[r.aside] + '</p></div>' + aBox(r) + priceBox(r) + signBox(r) + runBox(r) + ownBox(r) + standBox(r);
+  if (!r.scored) h += '<div class="dbox"><h4><span class="pill mute">Set aside</span>' + ASIDE[r.aside] + '</h4><p class="note">' + ASIDE_WHY[r.aside] + '</p></div>' + aBox(r) + priceBox(r) + putBox(r) + signBox(r) + runBox(r) + ownBox(r) + standBox(r);
   else {
-    h += aBox(r) + priceBox(r) + signBox(r) + runBox(r) + ownBox(r) + standBox(r);
+    h += aBox(r) + priceBox(r) + premBox(r) + putBox(r) + signBox(r) + runBox(r) + ownBox(r) + standBox(r);
     if (r.blocks.length) { const B = {lev: 'debt is more than ' + C.blk_lev + ' times EBITDA', dil: 'the share count grew more than ' + pct(C.blk_dil) + ' in a year', shrink: 'sales fell more than ' + pct(C.blk_shrink), burn: 'free cash flow is negative'};
       h += '<div class="dbox"><h4><span class="pill bad">Not now</span>Kept off the five-question lists</h4><p class="note">Reason: ' + r.blocks.map(b => B[b]).join('; ') + '. This is re-tested with every file, so it means "not now", not "never".</p></div>'; }
     h += '<div class="dgrid">' + GK.map(k => gateBox(r, k)).join('') + '</div>';
@@ -3111,12 +3450,13 @@ function drawWatch() {
   if (all.length) h += '<p class="note">' + n('Reject') + ' rejected · ' + n('No action') + ' no action · ' + live.length + ' on watch, act or own.</p>';
   $('watch').innerHTML = h;
 }
-const CARDNAME = {sale: 'A-list on sale', put: 'Put desk', A: 'The whole A-list', all: 'Yes to all five', moon: 'Moonshots'};
+const CARDNAME = {sale: 'A-list on sale', put: 'Put desk', A: 'The whole A-list', all: 'Yes to all five', moon: 'Moonshots', prem: 'Premium desk'};
 /* Why a company is no longer on a list, in a few words. */
 function whyGone(id, sym) {
   const r = BY[sym]; if (!r) return 'not in this file';
   if (verdictOf(r) === 'Reject') return 'rejected by you';
   if (r.hold) return 'data warning';
+  if (id === 'prem') return r.prem && r.prem.no.length ? 'now misses: ' + r.prem.no.map(k => PD[k][0].toLowerCase()).join(', ') : 'no longer passes the ten tests';
   if (r.pool !== 'main' && id !== 'moon') return 'now under ' + money(C.size_main);
   if ((id === 'A' || id === 'sale' || id === 'put') && !r.alist) return r.pin === 'out' ? 'taken off by you' : r.a && r.a.yes < 6 ? 'off the A-list: ' + r.a.no.concat(r.a.unk).map(k => atName(r, k)).join(', ') : 'off the A-list';
   if (id === 'sale') return 'no longer cheap enough';
@@ -3141,6 +3481,9 @@ function drawDigest() {
       if (canA && had('sale', x)) a.push('now on sale'); else if (canA && lost('sale', x) && r.alist) a.push('no longer on sale');
       if (had('slip', x)) a.push('now slipping: ' + slipWords(r)); else if (lost('slip', x)) a.push('no longer slipping');
       if (had('under', x)) a.push('price is now under its entry ceiling'); else if (lost('under', x) && r.ceiling) a.push('price is back above its entry ceiling');
+      /* the premium desk: a price under the floor the reader set is said with every file; the low end, when it is reached */
+      if (r.entry && r.entry.broke) a.push('price is under your floor of ' + price(r.entry.lo)); else if (had('ready', x)) a.push('now low in its range');
+      if (H && H.prev && H.prev.can && H.prev.can.prem && lost('prem', x)) a.push('off the premium desk: ' + whyGone('prem', x));
       /* a new report: say how the signs stand, and whether any of the reader's own are waiting for its figures */
       const sg = signsOf(r), tl = sgTally(sg, false);
       if (sg.fresh) a.push('new results, for the period to ' + day(sg.period) + (tl ? ': signs ' + tl.replace(/ · /g, ', ') : ''));
@@ -3148,7 +3491,7 @@ function drawDigest() {
       if (briefStale(briefOf(r), r)) a.push('a newer annual report is out than the one your research file read');
     }
     if (a.length) notes.push('<b>' + esc(x) + '</b> (' + esc(v.v) + '): ' + esc(a.join('; ')) + '.'); });
-  const groups = !two ? [] : [['sale', canA], ['put', canA], ['A', canA], ['moon', H.prev.can && H.prev.can.moon], ['all', true]].filter(g => g[1] && ch[g[0]] && (ch[g[0]].in.length || ch[g[0]].out.length)).map(g => g[0]);
+  const groups = !two ? [] : [['sale', canA], ['put', canA], ['A', canA], ['moon', H.prev.can && H.prev.can.moon], ['prem', H.prev.can && H.prev.can.prem], ['all', true]].filter(g => g[1] && ch[g[0]] && (ch[g[0]].in.length || ch[g[0]].out.length)).map(g => g[0]);
   const moves = groups.reduce((n, id) => n + ch[id].in.length + ch[id].out.length, 0);
   box.hidden = !notes.length && !moves; if (box.hidden) return;
   const few = (a, f) => a.slice(0, 10).map(f).join(', ') + (a.length > 10 ? ' and ' + (a.length - 10) + ' more' : '');
@@ -3162,7 +3505,7 @@ function drawCard() {
   if (DATA.meta.example) h += '<p class="note">The scorecard starts when you load your own file.</p>';
   else if (!c || !c.idx.length) h += '<p class="note">Nothing recorded yet.</p>';
   else if (!st) h += '<p class="note">Started with the file dated ' + esc(day(c.idx[0][0])) + '. Load a later file to see the first results.</p>';
-  else { const ids = ['sale', 'put', 'A', 'all', 'moon'].concat(LISTS).filter(id => st.lists[id] && st.lists[id].n), young = daysBetween(st.from, st.to) < 90;
+  else { const ids = ['sale', 'put', 'A', 'all', 'moon', 'prem'].concat(LISTS).filter(id => st.lists[id] && st.lists[id].n), young = daysBetween(st.from, st.to) < 90;
     h += '<p class="note">From ' + esc(day(st.from)) + ' to ' + esc(day(st.to)) + ', over ' + c.idx.length + ' files.' + (young ? ' <b>That is under three months, far too short to mean anything yet.</b>' : '') + '</p>';
     h += ids.length ? '<div class="scroll"><table><tr><th>List</th><th>Companies</th><th>Since joining</th><th>Typical company</th><th>Ahead or behind</th><th>Beat it</th><th>Days</th></tr>' +
       ids.map(id => { const x = st.lists[id]; return '<tr><td>' + esc(CARDNAME[id] || LI[id][0]) + '</td><td class="num">' + x.n + (x.dropped ? ' <span class="note">(' + x.dropped + ' dropped)</span>' : '') + '</td><td class="num">' + sp(x.ret) + '</td><td class="num">' + sp(x.bench) + '</td><td class="num">' + (x.excess == null ? '–' : (x.excess >= 0 ? 'ahead ' : 'behind ') + (Math.abs(x.excess) * 100).toFixed(1) + ' points') + '</td><td class="num">' + (x.ahead == null ? '–' : Math.round(x.ahead * 100) + '%') + '</td><td class="num">' + Math.round(x.days) + '</td></tr>'; }).join('') + '</table></div>'
@@ -3189,7 +3532,7 @@ function drawLook() {
 function drawControls() {
   $('ctl').innerHTML = CTL.map(c => '<label class="f" for="c_' + c[0] + '">' + c[1] + '<input type="number" id="c_' + c[0] + '" step="any" value="' + +(((S.controls[c[0]] != null ? S.controls[c[0]] : CONTROLS[c[0]]) * c[2]).toFixed(4)) + '"></label>').join('');
   CTL.forEach(c => { $('c_' + c[0]).onchange = e => { const x = parseFloat(e.target.value); if (isFinite(x)) S.controls[c[0]] = x / c[2]; else delete S.controls[c[0]]; save(); compute(); }; });
-  $('noMining').checked = !!S.noMining; $('leaveOut').value = S.leaveOut || '';
+  $('noMining').checked = !!S.noMining; $('leaveOut').value = S.leaveOut || ''; $('noCountry').value = S.noCountry || '';
 }
 function drawHow() {
   const y0 = 1 / annuity(0, C.exp_r, C.exp_gT, C.exp_N), y10 = 1 / annuity(0.10, C.exp_r, C.exp_gT, C.exp_N);
@@ -3208,6 +3551,9 @@ function drawHow() {
       'On the first day the figure a year before is worked out from the file\'s own growth columns. After that Prism keeps the figures of each report: ' + C.sign_keep + ' reports for a company you follow or have given a sign of your own, ' + C.sign_keep_other + ' for the rest of the A-list. You can add signs from the company\'s own report, which no download carries, and type their figures in. ' +
       'The figures are the file\'s trailing-twelve-month ones, so they move slowly, and sales growth is as reported, with acquisitions and currency in it. Prism does not add the signs up or forecast from them, and they play no part in any test, list or order.</div>' +
     '<div><b>Research from the filings.</b> Prism reads no filing and has no AI. A research file, made outside this page by a reader working from the annual report and the proxy statement that a company files with the regulator, adds what a download cannot: who its rivals are and what their reports say of it, what its managers did with its cash over ten years, and how they pay themselves. Each finding carries the passage it rests on and a link to the filing, and a program threw away any finding whose passage was not in the filing. The ten-year figures are the company\'s own reported ones. Prism works the same without a research file. With one, it is still a reading by an AI of documents written by the company: evidence to weigh, not a verdict, and not advice.</div>' +
+    '<div><b>The premium desk.</b> A list for one particular trade: selling puts for the premium on a share that swings hard but has kept coming back, without wanting to own it. A company is on it when it passes ten tests: a share price from ' + price(C.pd_pmin) + ' to ' + price(C.pd_pmax) + ', a market value from ' + money(C.pd_cmin) + ' to ' + money(C.pd_cmax) + ', ' + sgBig(C.pd_vol) + ' shares or more traded a day, listed options, a beta of ' + C.pd_beta + ' or more, bills due this year covered ' + C.pd_cr + ' times, debt of at most ' + p0(C.pd_de) + ' of the owners\' money, more cash than debt, a share count growing no more than ' + pct(C.pd_dil) + ' a year, and cash after debt for ' + C.pd_runway + ' years at today\'s spending. The business itself is not judged. ' +
+      'A file cannot show a range, so Prism says only what it can: "going sideways" when the price is within ' + pct(C.pd_drift) + ' of where it was six months ago and within ' + pct(C.pd_off) + ' of its 200-day average, "sliding" when it is down by more than both, "climbing" when it is well up. You read the chart and type the floor and the top; Prism then places each new price between them, tags a company "low in its range" when the playbook\'s three conditions hold, and says when a price falls under your floor. ' +
+      'A second box works the sums of a put you type in: what it pays on the cash set aside, the break-even and the most it can lose. Prism has no option prices and suggests no strike. The marks come from a playbook and none is tested. These are speculative companies: a range can break, and one break can cost more than many premiums. The desk feeds no other list.</div>' +
     '<div><b>Take it to a chat.</b> Prism has no AI. An opened company can hand itself over to one that you use: a box at the top holds a brief in plain words, with what Prism found, the company\'s figures from your file, and the questions a file cannot answer, chosen by what was found (a price that fell after results, a quarter that turned down, a profit lifted by a tax credit, heavy stock pay). You copy it and paste it into a chat. Prism sends nothing anywhere, and the brief leaves out your verdict and notes. Nothing checks what a chat says back.</div>' +
     '<div><b>Two cautions a year\'s figures hide.</b> "Profit lifted by a tax credit" is shown when the tax rate is below zero in a year of profit. "Latest quarter down" is shown when operating profit fell ' + pct(C.flag_q) + ' or more in the latest quarter while the year as a whole still looks fine. Both are cautions only: they hide no row and change no test, list or order.</div>' +
     '<div><b>Rising or falling.</b> "Falling" means the price is below its 50-day average and lower than a month ago. "Rising" means it is above its 50-day average. A cheap share that is still falling often gets cheaper.</div>' +
@@ -3274,6 +3620,21 @@ document.addEventListener('change', e => { const t = e.target;
     if (bad) return;
     const next = a.slice(0, 4); if (JSON.stringify(next) === JSON.stringify(myPrices(sym))) return;
     if (next.length) S.myp[sym] = next; else delete S.myp[sym]; KEEP['px:' + sym] = true; save(); setTimeout(() => pricePatch(sym), 0); }
+  /* a range of the reader's own: both fields are read; it is kept when both are prices and the top is the higher */
+  else if (t.dataset && t.dataset.rng != null) { const sym = t.dataset.rng, box = t.closest('[data-prem]'), els = Array.from(box.querySelectorAll('[data-rng]')), raw = els.map(el => el.value.trim()), v = raw.map(x => x ? toNumber(x) : null);
+    els.forEach((el, i) => el.classList.toggle('bad', !!raw[i] && !(v[i] > 0)));
+    if (!raw[0] && !raw[1]) { if (S.rng[sym]) { delete S.rng[sym]; save(); redrawKeepingForms(compute); } return; }
+    if (!(v[0] > 0) || !(v[1] > 0)) return;                     /* one field still to come, or not a price */
+    if (v[1] <= v[0]) { els[1].classList.add('bad'); els[1].title = 'The top must be above the floor.'; return; }
+    S.rng[sym] = [+v[0].toFixed(4), +v[1].toFixed(4)]; KEEP['pd:' + sym] = true; save(); redrawKeepingForms(compute); }
+  /* a put: its four fields are read together, and only its own box is drawn again */
+  else if (t.dataset && t.dataset.put != null) { const sym = t.dataset.put, box = t.closest('[data-putbox]'), g = k => box.querySelector('[data-put][data-k="' + k + '"]'), num = k => { const x = g(k).value.trim(); return x ? toNumber(x) : null; };
+    const k = num('k'), pm = num('p'), n = num('n'), x = g('x').value;
+    g('k').classList.toggle('bad', !!g('k').value.trim() && !(k > 0)); g('p').classList.toggle('bad', !!g('p').value.trim() && (pm == null || pm < 0)); g('n').classList.toggle('bad', !!g('n').value.trim() && !(n > 0 && n === Math.round(n)));
+    if (box.querySelector('.bad')) return;
+    if (k == null && pm == null && !x) delete S.puts[sym];
+    else S.puts[sym] = {k: k == null ? null : +k.toFixed(4), p: pm == null ? null : +pm.toFixed(4), x: /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : '', n: n > 0 ? Math.round(n) : 1};
+    KEEP['put:' + sym] = true; save(); setTimeout(() => putPatch(sym), 0); }
   else if (t.dataset && t.dataset.sgkind != null) { if (t.value) S.kind[t.dataset.sgkind] = t.value; else delete S.kind[t.dataset.sgkind]; save(); compute(); }
   /* a figure or a judgement for one of the reader's own signs: kept at once, and the readings around it redrawn */
   else if (t.dataset && t.dataset.own != null) { const sym = t.dataset.sym, ok = ownSet(sym, +t.dataset.own, t.dataset.per, t.value); t.classList.toggle('bad', !ok);
@@ -3290,6 +3651,7 @@ let findT = null; $('q').oninput = e => { clearTimeout(findT); findT = setTimeou
 let lookT = null; $('look').oninput = () => { clearTimeout(lookT); lookT = setTimeout(drawLook, 200); };
 $('noMining').onchange = e => { S.noMining = e.target.checked; save(); compute(); };
 $('leaveOut').onchange = e => { S.leaveOut = e.target.value; save(); compute(); };
+$('noCountry').onchange = e => { S.noCountry = e.target.value; save(); compute(); };
 $('ctlReset').onclick = () => { S.controls = {}; save(); drawControls(); compute(); };
 $('forget').onclick = async () => { await cacheDel(); DATA = exampleData(); OPEN = null; say('The stored file was removed from this browser. Showing made-up companies.'); compute(); };
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) ingest(f); };
@@ -3453,11 +3815,12 @@ function ftolSpot(el,go,around,top){
 }
 /* VAULT:END */
 makeVault({mount: $('vault'), app: 'prism', what: 'your verdicts, A-list choices, signs, settings and scorecard', download: offer,
-  getState: () => ({v: 1, controls: S.controls, noMining: S.noMining, leaveOut: S.leaveOut, verdicts: S.verdicts, hist: S.hist, mine: S.mine, tierB: S.tierB, card: S.card, track: S.track, kind: S.kind, own: S.own, rivals: S.rivals, myp: S.myp, queue: S.queue}),
+  getState: () => ({v: 1, controls: S.controls, noMining: S.noMining, leaveOut: S.leaveOut, verdicts: S.verdicts, hist: S.hist, mine: S.mine, tierB: S.tierB, card: S.card, track: S.track, kind: S.kind, own: S.own, rivals: S.rivals, myp: S.myp, rng: S.rng, puts: S.puts, noCountry: S.noCountry, queue: S.queue}),
   setState: o => { if (!o || o.v !== 1 || !o.verdicts) throw 0; S.controls = o.controls || {}; S.noMining = !!o.noMining; S.leaveOut = o.leaveOut || ''; S.verdicts = o.verdicts; S.hist = o.hist || null;
     S.mine = o.mine || {}; S.tierB = !!o.tierB; S.card = o.card || null;
     /* a copy made before the signs existed has none: what this browser holds is then left as it is */
-    ['track', 'kind', 'own', 'rivals', 'myp'].forEach(k => { if (o[k] && typeof o[k] === 'object') S[k] = o[k]; });
+    ['track', 'kind', 'own', 'rivals', 'myp', 'rng', 'puts'].forEach(k => { if (o[k] && typeof o[k] === 'object') S[k] = o[k]; });
+    if (typeof o.noCountry === 'string') S.noCountry = o.noCountry;
     /* the queue of a copy is taken only where no queue is kept online: there the store's own is the newer one */
     if (o.queue && typeof o.queue === 'object' && !DESK) { S.queue = {}; Object.keys(o.queue).slice(0, 200).forEach(k => { const q = o.queue[k], e = q && cleanEntry(q.e); if (e && e.sym === k && typeof q.at === 'string') S.queue[k] = {at: q.at.slice(0, 30), e}; }); }
     save(); drawControls(); compute(); }});
@@ -3469,12 +3832,12 @@ load(); drawControls();
    set it; the part is shown once the file has been read and the lists are drawn. */
 const SHOW = ftolShow('prism');
 if (SHOW) { const v = SHOW.list;
-  if (typeof v === 'string' && (['sale', 'put', 'A', '', 'near', 'moon'].includes(v) || LI[v])) { S.ui.list = v === 'near' ? '' : v; S.ui.slack = v === 'near' ? 1 : 0; S.ui.page = 0; }
+  if (typeof v === 'string' && (['sale', 'put', 'A', '', 'near', 'moon', 'prem'].includes(v) || LI[v])) { S.ui.list = v === 'near' ? '' : v; S.ui.slack = v === 'near' ? 1 : 0; S.ui.page = 0; }
   if (SORTS[SHOW.sort]) S.ui.sort = SHOW.sort;
   save(); }
 function showFromGuide(go) {
   /* a box inside an opened company: the part's name, the mark that finds it, and the key that keeps it open */
-  const BOX = {signs: ['[data-signs]', 'sg:'], run: ['[data-run]', 'run:'], owners: ['[data-own-box]', 'own:'], stand: ['[data-stand]', 'stand:'], price: ['[data-price]', 'px:'], chat: ['[data-chat]', 'chat:']}[go.el];
+  const BOX = {signs: ['[data-signs]', 'sg:'], run: ['[data-run]', 'run:'], owners: ['[data-own-box]', 'own:'], stand: ['[data-stand]', 'stand:'], price: ['[data-price]', 'px:'], chat: ['[data-chat]', 'chat:'], prem: ['[data-prem]', 'pd:'], put: ['[data-putbox]', 'put:']}[go.el];
   if (go.open === 'first') { const tr = document.querySelector('#tbl tr.main'); if (tr) { OPEN = tr.dataset.sym; if (BOX) KEEP[BOX[1] + OPEN] = true; render(); } }
   const part = go.el === 'detail' ? document.querySelector('#tbl tr.detail > td') : go.el === 'vform' ? document.querySelector('#tbl tr.detail [data-vform]') : BOX ? document.querySelector('#tbl tr.detail ' + BOX[0]) : null;
   const el = part || (typeof go.el === 'string' ? $(go.el) : null);

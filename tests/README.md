@@ -60,6 +60,11 @@ any list. The same goes for the two cautions (a profit lifted by a tax credit, a
 latest quarter that turned down), and the brief that an opened company prepares
 for an AI chat is held to its rules: it leaves out the reader's verdict and
 notes, asks for sources, asks for no recommendation, and is sent nowhere.
+The premium desk has its ten tests checked at each pass mark, the reading of a
+price's drift, the conditions for the low end, and the sums of a put, which must
+give the worked example of the owner's playbook to the cent. Checks hold that the
+desk moves no company on or off any other list, that Prism leaves out no country
+unless the reader names one, and that the page adds nothing up into a score.
 
 ## After the yearly update
 
