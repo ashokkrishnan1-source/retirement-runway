@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'prism', 'index.html'), 'utf8');
 const eng = html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
-const E = new Function(eng + '\nreturn {CONTROLS,FIELDS,VERIFIED,LENS,LISTS,MINING,normHeader,parseCSV,toNumber,toDate,mapTable,derive,strengthOf,annuity,impliedGrowth,bucketOf,laneOf,rankGroup,run,memberships,gradeOf,saleOf,moonOf,judge,daysBetween,median,cardStep,cardStats,slipOf,slipState,crowd,changes,dividendOf,SIGNS,KINDS,KIND_OF,kindOf,signNow,signAgo,signsFor,signKeys,monthsBack,trackStep,signSeries,signCompare,readSign,signFromFile,readOwn,ownYearKey,signTally,signsRead,A_TESTS,L_TESTS,gradeLender,RUN_MEASURES,runFig,debtFig,peerKey,peerGroups,standing,rivalsOf,runRead,cashUse,paidOut,ownersRead,cautiousGrowth,needsAt,earnAt,priceLadder,priceStand,forecastRead,P_TESTS,premOf,trendRead,entryRead,putSums};')();
+const E = new Function(eng + '\nreturn {CONTROLS,FIELDS,VERIFIED,LENS,LISTS,MINING,normHeader,parseCSV,toNumber,toDate,mapTable,derive,strengthOf,annuity,impliedGrowth,bucketOf,laneOf,rankGroup,run,memberships,gradeOf,saleOf,moonOf,judge,daysBetween,median,cardStep,cardStats,slipOf,slipState,crowd,changes,dividendOf,SIGNS,KINDS,KIND_OF,kindOf,signNow,signAgo,signsFor,signKeys,monthsBack,trackStep,signSeries,signCompare,readSign,signFromFile,readOwn,ownYearKey,signTally,signsRead,A_TESTS,L_TESTS,gradeLender,RUN_MEASURES,runFig,debtFig,peerKey,peerGroups,standing,rivalsOf,runRead,cashUse,paidOut,ownersRead,cautiousGrowth,needsAt,earnAt,priceLadder,priceStand,forecastRead,P_TESTS,premOf,trendRead,entryRead,putSums,tradeRead};')();
 let pass = 0, fail = 0;
 const check = (name, actual, expected, tol) => {
   const ok = typeof expected === 'number' ? Math.abs(actual - expected) <= (tol == null ? 1e-6 : tol) : JSON.stringify(actual) === JSON.stringify(expected);
@@ -54,7 +54,7 @@ check('date: text date', E.toDate('2026-11-04'), '2026-11-04');
 }
 
 console.log('--- The provider\'s full download ---');
-// The headings of the 112 columns Prism reads, spelled as the provider's full download (336 columns, 2026-11-20) spells
+// The headings of the 122 columns Prism reads, spelled as the provider's full download (336 columns, 2026-11-20) spells
 // them. Headings only: the values below are invented.
 { const FULL = ['Symbol', 'Company Name', 'Sector', 'Industry', 'Stock Price', 'Market Cap', 'Avg. Volume', 'Revenue', 'PE Ratio', 'EV/EBITDA',
     'Debt / EBITDA', 'Total Cash', 'Total Debt', 'Net Cash', 'FCF Yield', 'ROIC', 'Rev. Growth', 'FCF Growth', 'Shares Ch. (YoY)', 'Return 1Y',
@@ -67,15 +67,17 @@ console.log('--- The provider\'s full download ---');
     'Rev / Employee', 'Empl. Growth', 'FCF / Share', 'GP Growth', 'Asset Turnover', 'Inv. Turnover', 'BV / Share', 'EPS', 'ROE (5Y)', 'Last Report Date', 'Last Earnings',
     'ROA', 'Equity', 'Assets', 'CapEx', 'Investing CF', 'Debt Growth (YoY)', 'Goodwill', '10K Date',
     '52W Low', '52W Low Date', '52W High', '52W High Date', '50 MA', '200 MA', 'Rev Gr. This Y', 'EPS Gr. This Y', 'EPS Gr. Next Y',
-    'Tax Rate', 'OpInc Growth (Q)', 'Beta (5Y)', 'Beta (2Y)', 'Beta (1Y)', 'Current Ratio', 'Debt / Equity', 'RSI', 'Return 3M', 'Return 6M'];
+    'Tax Rate', 'OpInc Growth (Q)', 'Beta (5Y)', 'Beta (2Y)', 'Beta (1Y)', 'Current Ratio', 'Debt / Equity', 'RSI', 'Return 3M', 'Return 6M',
+    'Volume', 'Rel. Volume', 'Low', 'High', '20 MA', 'Change 1W', 'Change 1M', 'Change 3M', 'Change 6M', 'Change 1Y'];
   // look-alike headings that are also in the download and must not be mistaken for the ones above
   const DECOYS = ['Shares Ch. (QoQ)', 'FCF Growth 3Y', 'EPS Growth 3Y', 'Rev. Growth (QoQ)', 'OpInc Growth 3Y', 'EPS Growth (QoQ)', 'Return 3Y', 'PE (3Y)', 'Short % Shares', 'FCF / EV', 'ND / Equity', '200MA Chg %', 'Rev Gr. Next Q', 'Earnings Date',
     'Div. Growth 3Y', 'Div. Growth 5Y', 'Div. Growth 10Y', 'Payout Ratio', 'Payment Date', 'Last Div.', 'Shareh. Yield',
     'Prof / Employee', 'Empl. Change', 'Employees', 'FCF Growth (Q)', 'GP Growth 3Y', 'GP Growth (Q)', 'WC Turnover', 'TBV / Share', 'EPS Growth (Qtrs)', 'Est. EPS', 'ROA (5Y)', 'Earnings Time',
     'Debt Growth (QoQ)', 'Debt Growth (3Y)', 'Financing CF', 'LT Assets', 'Curr. Assets', 'ND / FCF', 'ROCE', 'TBV',
-    '52W Low Chg', 'ATH', 'ATH Date', 'ATL', '20 MA', '150 MA', '50vs200 MA', '20MA Chg %', 'Rev Gr. Next 3Y', 'Rev Gr. This Q', 'EPS Gr. Next 3Y', 'EPS Gr. Next Q', 'EPS Gr. This Q', 'Est. Rev. Growth', 'Est. EPS Growth',
+    '52W Low Chg', 'ATH', 'ATH Date', 'ATL', '150 MA', '50vs200 MA', '20MA Chg %', 'Rev Gr. Next 3Y', 'Rev Gr. This Q', 'EPS Gr. Next 3Y', 'EPS Gr. Next Q', 'EPS Gr. This Q', 'Est. Rev. Growth', 'Est. EPS Growth',
     'Income Tax', 'Tax / Revenue', 'Pretax Margin', 'OpInc Growth 5Y',
-    'RSI (W)', 'RSI (M)', 'Quick Ratio', 'Debt / FCF', 'Return YTD', 'Return 5Y', 'Sharpe', 'Rel. Volume', 'Short Ratio', 'Pos. Range'];
+    'RSI (W)', 'RSI (M)', 'Quick Ratio', 'Debt / FCF', 'Return YTD', 'Return 5Y', 'Sharpe', 'Short Ratio', 'Pos. Range',
+    'Dollar Vol.', 'Open', 'Prev. Close', '% Change', 'Float', 'Float (%)', 'Change YTD', 'Change 3Y', 'Change 5Y', 'Change 10Y', '150MA Chg %'];
   const row = FULL.map(() => ''), set = (h, v) => { row[FULL.indexOf(h)] = v; };
   set('Symbol', 'zzz.x'); set('Stock Price', '40'); set('Market Cap', '2000000000'); set('FCF Yield', '9.00%'); set('FCF', '100000000'); set('ROIC', '12.50%');
   set('Shares Ch. (YoY)', '-0.21%'); set('CIK Code', '0000123456'); set('Price Date', '2026-11-19'); set('Ent. Value', '2500000000'); set('Int. Cov.', '-4.5');
@@ -87,6 +89,7 @@ console.log('--- The provider\'s full download ---');
   set('52W Low', '31.5'); set('52W Low Date', '2026-10-29'); set('52W High', '44.88'); set('52W High Date', '2026-05-14'); set('50 MA', '41.745'); set('200 MA', '38.2'); set('Rev Gr. This Y', '12.50%'); set('EPS Gr. This Y', '145.25%'); set('EPS Gr. Next Y', '-8.75%');
   set('Tax Rate', '-6.50%'); set('OpInc Growth (Q)', '-18.25%');
   set('Beta (5Y)', '2.25'); set('Beta (2Y)', '1.9'); set('Beta (1Y)', '1.6'); set('Current Ratio', '12.5'); set('Debt / Equity', '0.065'); set('RSI', '31.4'); set('Return 3M', '-41.50%'); set('Return 6M', '-52.25%');
+  set('Volume', '1250000'); set('Rel. Volume', '0.625'); set('Low', '39.2'); set('High', '41.05'); set('20 MA', '42.31'); set('Change 1W', '-3.25%'); set('Change 1M', '-6.50%'); set('Change 3M', '4.75%'); set('Change 6M', '-12.00%'); set('Change 1Y', '-20.00%');
   const m = E.mapTable(FULL.concat(DECOYS), [row.concat(DECOYS.map(() => '99'))]), r = m.rows[0];
   check('full download: every column Prism reads is found', Object.keys(m.report.found).length, E.FIELDS.length);
   check('full download: none missing', m.report.missing, []);
@@ -106,7 +109,8 @@ console.log('--- The provider\'s full download ---');
   check('full download: where the price stands and what analysts expect', [r.low52, r.low52d, r.high52, r.high52d, r.ma50v, r.ma200v, Math.round(r.revgt * 1e6) / 1e6, Math.round(r.epsgt * 1e6) / 1e6, Math.round(r.epsgn * 1e6) / 1e6], [31.5, '2026-10-29', 44.88, '2026-05-14', 41.745, 38.2, 0.125, 1.4525, -0.0875]);
   check('full download: the tax rate and the latest quarter\'s operating profit', [Math.round(r.tax * 1e6) / 1e6, Math.round(r.oigq * 1e6) / 1e6], [-0.065, -0.1825]);
   check('full download: the columns of the premium desk', [r.beta5, r.beta2, r.beta1, r.cr, r.de, r.rsi, Math.round(r.ret3m * 1e6) / 1e6, Math.round(r.ret6m * 1e6) / 1e6], [2.25, 1.9, 1.6, 12.5, 0.065, 31.4, -0.415, -0.5225]);
-  check('the engine reads 112 columns', E.FIELDS.length, 112);
+  check('full download: a day\'s trading, its low and high, the 20-day average and the change in the price alone', [r.volt, r.relvol, r.dlow, r.dhigh, r.ma20v].concat([r.chg1w, r.chg1m, r.chg3m, r.chg6m, r.chg1y].map(x => Math.round(x * 1e6) / 1e6)), [1250000, 0.625, 39.2, 41.05, 42.31, -0.0325, -0.065, 0.0475, -0.12, -0.2]);
+  check('the engine reads 122 columns', E.FIELDS.length, 122);
   // a spelling that is only a guess is reported as one: "Ticker" and "Enterprise Value" are not the provider's headings
   check('a guessed spelling is reported', E.mapTable(['Ticker', 'Enterprise Value'], [['x', '5']]).report.guessed, ['sym', 'ev']);
   // The yield is free cash flow over the whole company's market value: 100m / 2,000m = 5%, though the file's column says 9%
@@ -645,6 +649,115 @@ console.log('--- The premium desk ---');
   check('page: the desk is its own entry of the Show menu, and of the scorecard and of what changed', /<option value="prem">Premium desk \(/.test(ui) && /prem: 'Premium desk'/.test(ui) && /\['prem', H\.prev\.can && H\.prev\.can\.prem\]/.test(ui), true);
 }
 
+console.log('--- Trading and price range ---');
+{ // The tile at the top of a premium-desk company. A file gives a low and a high for today and for the past year, and
+  // for no stretch between: for those the reading gives the least the range can be, and says which ends are limits.
+  const T = '2026-11-12', R = (o, rng, day) => E.tradeRead(o, rng === undefined ? null : rng, day === undefined ? T : day), row = (x, k) => x.rows.find(y => y.k === k), r4 = v => v == null ? v : Math.round(v * 1e4) / 1e4;
+  // An invented share at its low. $8.00 today, between $7.80 and $8.60 on the day; the year's low is that $7.80, set on
+  // the day of the file; the year's high was $20.00, long ago. The price alone is down 20% over a week, 36% over a
+  // month, 50% over three months, 55% over six and 50% over a year. 2.5 million shares on an average day, 5 million today.
+  const low = {price: 8, vol: 2.5e6, volt: 5e6, dlow: 7.8, dhigh: 8.6, low52: 7.8, low52d: T, high52: 20, high52d: '2025-12-01',
+    chg1w: -0.2, chg1m: -0.36, chg3m: -0.5, chg6m: -0.55, chg1y: -0.5, ma20v: 10.4, ma50v: 13, ma200v: 16}, a = R(low, [6, 16]);
+  // 2.5 million shares at $8 are $20 million; 5 million today is twice the usual
+  check('trading: an average day\'s shares, what they are worth, today\'s, and today against the usual', [a.shares, a.worth, a.today, a.rel], [2.5e6, 2e7, 5e6, 2]);
+  check('trading: with no such column, today against the usual is worked out', [R({price: 3, vol: 2e6, volt: 3e6}).rel, R({price: 3, vol: 2e6}).rel, R({price: 3, vol: 2e6, volt: 3e6, relvol: 1.4}).rel], [1.5, null, 1.4]);
+  check('range: the stretches run from the longest to today', a.rows.map(x => x.k), ['y1', 'm6', 'm3', 'm1', 'w1', 'day']);
+  // 8 / 0.8 = 10; 8 / 0.64 = 12.5; 8 / 0.5 = 16; 8 / 0.45 = 17.7778; 8 / 0.5 = 16
+  check('range: where each stretch began', ['w1', 'm1', 'm3', 'm6', 'y1'].map(k => r4(row(a, k).start)), [10, 12.5, 16, 17.7778, 16]);
+  check('range: and the change since', ['w1', 'm1', 'm3', 'm6', 'y1'].map(k => row(a, k).chg), [-0.2, -0.36, -0.5, -0.55, -0.5]);
+  // the year: (8 - 7.8) / (20 - 7.8) = 0.0164 of the way up; the day: (8 - 7.8) / (8.6 - 7.8) = a quarter
+  check('range: the year\'s low and high are the file\'s own, with their days', [row(a, 'y1').lo, row(a, 'y1').loX, row(a, 'y1').loD, row(a, 'y1').hi, row(a, 'y1').hiX, row(a, 'y1').hiD, r4(row(a, 'y1').pos)], [7.8, true, T, 20, true, '2025-12-01', 0.0164]);
+  check('range: so are today\'s', [row(a, 'day').lo, row(a, 'day').loX, row(a, 'day').hi, row(a, 'day').hiX, r4(row(a, 'day').pos), row(a, 'day').start], [7.8, true, 8.6, true, 0.25, null]);
+  // the year's low was set on the day of the file, which is inside every stretch: it is the low of each of them
+  check('range: a year\'s low set inside a stretch is that stretch\'s low', ['w1', 'm1', 'm3', 'm6'].map(k => [row(a, k).lo, row(a, k).loX]), [[7.8, true], [7.8, true], [7.8, true], [7.8, true]]);
+  // the highs are limits. Week: the higher of today's high and where the week began, 10. Month: 10, 12.50 and the
+  // 20-day average of 10.40 give 12.50. Three months: 12.50, 16 and the 50-day average of 13 give 16. Six: 17.7778.
+  check('range: a high the file does not give is the least it can be', ['w1', 'm1', 'm3', 'm6'].map(k => [r4(row(a, k).hi), row(a, k).hiX]), [[10, false], [12.5, false], [16, false], [17.7778, false]]);
+  check('range: no place is given between a figure and a limit', ['w1', 'm1', 'm3', 'm6'].map(k => row(a, k).pos), [null, null, null, null]);
+  // (8 - 6) / (16 - 6) = a fifth of the way up the reader's own range
+  check('range: the reader\'s own range, and the place in it', [a.own.lo, a.own.hi, a.own.pos, a.own.broke], [6, 16, 0.2, false]);
+  check('range: under the reader\'s floor', [R(Object.assign({}, low, {price: 5.5}), [6, 16]).own.broke, R(low, [16, 6]).own, R(low, null).own], [true, null, null]);
+  // 8 / 10.4 - 1 = -23.08%; 8 / 13 - 1 = -38.46%; 8 / 16 - 1 = -50%
+  check('range: the three averages, and the price against each', a.avg.map(x => [x.k, x.p, r4(x.vs)]), [['d20', 10.4, -0.2308], ['d50', 13, -0.3846], ['d200', 16, -0.5]]);
+  // 10 against "20% under its 50-day average" is an average of 12.50
+  check('range: the 50-day average is worked back where the file gives only the gap', R({price: 10, ma50: -0.2}).avg.map(x => [x.k, r4(x.p), r4(x.vs)]), [['d50', 12.5, -0.2]]);
+
+  // An invented share going sideways: $25.00, between $24.50 and $26.50 on the day. Its low for the year, $18.00, and
+  // its high, $40.00, are both many months old. Up 2% in a week, down 8% in a month, up 10% in three months, down 30%
+  // in a year. The file has no change in the price alone for six months, only a return of -5%.
+  const side = {price: 25, vol: 4e6, dlow: 24.5, dhigh: 26.5, low52: 18, low52d: '2026-02-17', high52: 40, high52d: '2026-01-08',
+    chg1w: 0.02, chg1m: -0.08, chg3m: 0.1, ret6m: -0.05, chg1y: -0.3, ma20v: 28, ma50v: 26, ma200v: 27.25}, b = R(side);
+  // week: began at 25 / 1.02 = 24.5098, so the low is 24.50 or lower and the high 26.50 or higher
+  check('sideways: the week', [row(b, 'w1').lo, row(b, 'w1').loX, row(b, 'w1').hi, row(b, 'w1').hiX], [24.5, false, 26.5, false]);
+  // month: began at 25 / 0.92 = 27.1739; with the 20-day average of 28, the high is 28 or higher
+  check('sideways: the month takes in the 20-day average', [row(b, 'm1').lo, row(b, 'm1').loX, row(b, 'm1').hi, row(b, 'm1').hiX, r4(row(b, 'm1').start)], [24.5, false, 28, false, 27.1739]);
+  // three months: began at 25 / 1.1 = 22.7273, lower than anything inside a month
+  check('sideways: three months take in where they began', [r4(row(b, 'm3').lo), row(b, 'm3').loX, row(b, 'm3').hi, row(b, 'm3').hiX], [22.7273, false, 28, false]);
+  // six months: 25 / 0.95 = 26.3158 comes from a return, which counts dividends, so it is shown as "about" and kept
+  // out of the limits, which stay those of three months
+  check('sideways: a start worked back from a return is marked, and kept out of the limits', [r4(row(b, 'm6').start), row(b, 'm6').startX, r4(row(b, 'm6').lo), row(b, 'm6').hi, row(b, 'm3').startX], [26.3158, false, 22.7273, 28, true]);
+  // the year: (25 - 18) / (40 - 18) = 0.3182; it began at 25 / 0.7 = 35.7143
+  check('sideways: the year', [r4(row(b, 'y1').pos), r4(row(b, 'y1').start), b.own, b.today, b.rel], [0.3182, 35.7143, null, null, null]);
+
+  // When is the year's low a stretch's own? Only when its day is surely inside: 6 days back for a week, 27 for a month,
+  // 88 for three months, 180 for six. One day more and the stretch says "or lower".
+  const flat = {price: 10, dlow: 9.9, dhigh: 10.1, low52: 8, high52: 15, chg1w: 0, chg1m: 0, chg3m: 0, chg6m: 0, chg1y: 0}, back = n => new Date(Date.UTC(2026, 10, 12) - n * 864e5).toISOString().slice(0, 10);
+  const lows = n => { const x = R(Object.assign({}, flat, {low52d: back(n)})); return ['w1', 'm1', 'm3', 'm6'].map(k => row(x, k).loX); };
+  check('inside: a low 6 days back is the week\'s, 7 days back is not', [lows(6), lows(7)], [[true, true, true, true], [false, true, true, true]]);
+  check('inside: 27 days back is the month\'s, 28 is not', [lows(27), lows(28)], [[false, true, true, true], [false, false, true, true]]);
+  check('inside: 88 days back is the three months\', 89 is not', [lows(88), lows(89)], [[false, false, true, true], [false, false, false, true]]);
+  check('inside: 180 days back is the six months\', 181 is not', [lows(180), lows(181)], [[false, false, false, true], [false, false, false, false]]);
+  check('inside: a limit is the lowest price known, never the year\'s low', row(R(Object.assign({}, flat, {low52d: back(28)})), 'm1').lo, 9.9);
+  const highs = n => { const x = R(Object.assign({}, flat, {high52d: back(n)})); return ['w1', 'm1', 'm3', 'm6'].map(k => [row(x, k).hi, row(x, k).hiX]); };
+  check('inside: the same holds for the high', [highs(27), highs(28)], [[[10.1, false], [15, true], [15, true], [15, true]], [[10.1, false], [10.1, false], [15, true], [15, true]]]);
+  check('inside: a day after the day of the file, or no day at all, proves nothing', [R(Object.assign({}, flat, {low52d: '2026-11-20'})), R(flat), R(Object.assign({}, flat, {low52d: T}), null, null)].map(x => row(x, 'w1').loX), [false, false, false]);
+  // a stretch that began at the year's high has that high, whatever its day: 10 / (1 - 1/3) = 15
+  const peak = R(Object.assign({}, flat, {chg1m: -1 / 3}));
+  check('inside: a stretch that began at the year\'s high has it, with or without a day', [row(peak, 'w1').hiX, row(peak, 'm1').hiX, r4(row(peak, 'm1').hi), row(peak, 'm3').hiX, r4(row(peak, 'm1').pos)], [false, true, 15, true, null]);
+  // both ends known: the year's low 5 days back and its high 3 days back make the week's range the year's
+  const both = row(R(Object.assign({}, flat, {low52d: back(5), high52d: back(3)})), 'w1');
+  check('inside: with both ends known the place is given', [both.lo, both.hi, r4(both.pos)], [8, 15, r4(2 / 7)]);
+
+  check('gaps: no price, no reading', [R({vol: 5e6}).rows, R({vol: 5e6}).worth, R({vol: 5e6}).shares], [[], null, 5e6]);
+  check('gaps: no low and high of the day, no line for today', R(Object.assign({}, low, {dlow: null})).rows.map(x => x.k), ['y1', 'm6', 'm3', 'm1', 'w1']);
+  check('gaps: no low of the year, no line for the year, and the stretches are limits', [R(Object.assign({}, low, {low52: null})).rows.map(x => x.k), row(R(Object.assign({}, low, {low52: null})), 'm1').loX, row(R(Object.assign({}, low, {low52: null})), 'm1').lo], [['m6', 'm3', 'm1', 'w1', 'day'], false, 7.8]);
+  check('gaps: a stretch with no change in the file has no line', R(Object.assign({}, low, {chg3m: null})).rows.map(x => x.k), ['y1', 'm6', 'm1', 'w1', 'day']);
+  check('gaps: a price that lost everything has no start to work back', R(Object.assign({}, low, {chg1m: -1})).rows.map(x => x.k), ['y1', 'm6', 'm3', 'w1', 'day']);
+
+  // on the invented sector: the reading is a reading. The columns move no company on or off any list, and change no order.
+  const add = (r, i) => Object.assign(r, {beta5: 2.5, beta2: 2, beta1: 1.8, cr: 5, de: 0.1, rsi: 30 + i % 20, ret3m: -0.1, ret6m: i % 2 ? -0.5 : 0.05, low52: r.price * 0.9, high52: r.price * 2, ma200v: r.price * (i % 2 ? 2 : 1), opt: 'Yes', vol: 5e6});
+  const more = (r, i) => Object.assign(add(r, i), {volt: 1e6 * (1 + i % 7), relvol: 0.2 * (1 + i % 7), dlow: r.price * 0.97, dhigh: r.price * 1.02, ma20v: r.price * (i % 3 ? 1.1 : 0.9), chg1w: -0.3 + 0.05 * (i % 9), chg1m: 0.2 - 0.04 * (i % 11), chg3m: -0.4, chg6m: 0.5, chg1y: -0.6});
+  const before = E.run(universe().map(add), {}, {today: T}), after = E.run(universe().map(more), {}, {today: T});
+  const key = r => [r.sym, r.Q, r.V, r.P, r.T, r.g, r.n5, r.lists, r.grade, r.alist, r.onSale, r.moon, r.slipping, r.impg, r.ceiling, r.blocks, r.hold, r.flags, r.prem, r.trend6, r.entry, r.put, r.pool];
+  check('reading only: every company is scored, graded, listed and ordered the same with or without the columns', after.rows.map(key), before.rows.map(key));
+  check('reading only: every list is the same', JSON.stringify(E.memberships(after.rows, ['Q', 'V', 'S', 'P', 'T'])), JSON.stringify(E.memberships(before.rows, ['Q', 'V', 'S', 'P', 'T'])));
+  check('reading only: the file is known to have a day\'s figures, or to lack them', [before.can.day, after.can.day], [false, true]);
+  const eng2 = eng.slice(eng.indexOf('function tradeRead('), eng.indexOf('/* The sums of a cash-secured put'));
+  check('reading only: the engine reads the new columns in tradeRead and nowhere else', ['volt', 'relvol', 'dlow', 'dhigh', 'ma20v', 'chg1w', 'chg1m', 'chg3m', 'chg6m', 'chg1y'].filter(k => new RegExp('\\br\\.' + k + '\\b').test(eng.replace(eng2, ''))), []);
+
+  // the page
+  const ui = html.slice(html.indexOf('</script>', html.indexOf('<script id="engine">')));
+  const body = ui.slice(ui.indexOf('function tradeBox(r) {'), ui.indexOf('/* ---------- take it to a chat ----------'));
+  check('page: the tile comes first in a company\'s detail, before the A-list box', /h \+= tradeBox\(r\) \+ aBox\(r\) \+ priceBox\(r\) \+ premBox\(r\)/.test(ui), true);
+  check('page: it is a tile that is always open, not a fold', /<div class="dbox trd" data-trade="/.test(body) && !/<details/.test(body), true);
+  check('page: it is shown for the companies the premium box is shown for', /if \(!premShown\(r\) \|\| !\(r\.price > 0\)\) return '';/.test(body), true);
+  check('page: each stretch has its name', ['y1', 'm6', 'm3', 'm1', 'w1', 'day'].filter(k => !new RegExp("\\b" + k + ": \\['").test(ui.slice(ui.indexOf('const STRETCH = {'), ui.indexOf('const AVGN')))), []);
+  check('page: every line of the tile opens a note', ["tipFor(r, 'g_shares', 'Shares traded')", "tipFor(r, 'g_today', 'Traded today')", "tipFor(r, 'g_' + k, name)", "line('own', 'Your range'", "line('avg', 'Averages'", "hb('tradebox')"].filter(t => !body.includes(t)), []);
+  const notes = ['tradebox', 'g_shares', 'g_today', 'g_y1', 'g_day', 'g_own', 'g_avg'];
+  check('page: each of those notes is written', notes.filter(k => !new RegExp('\\n  ' + k + ': (b|\\(\\)) =>').test(ui)), []);
+  check('page: the notes of the four stretches between are made for each of them', /\['w1', 'm1', 'm3', 'm6'\]\.forEach\(k => \{ HELP\['g_' \+ k\] = b =>/.test(ui), true);
+  check('page: a limit is said to be one, in the tile and in its note', /' or lower'/.test(ui) && /' or higher'/.test(ui) && /A file gives a low and a high for today and for the past year only/.test(body) && /The real ' \+ w \+ ' may be /.test(ui), true);
+  check('page: the tile says that a low price is also what a fall looks like', /It is also what every day of a long fall looks like/.test(body), true);
+  check('page: it says the file does not show how the options trade', /How the options trade is not in the file/.test(body), true);
+  check('page: it gives no advice, no score and no price to act at', /\bbuy\b|\bshould\b|recommend|\bscore\b|\bstrike\b|target/i.test(body), false);
+  check('page: a stored file from before these columns is told to load again, in the tile', /if \(OLDER && !RES\.can\.day\) h \+= '<p class="note"><span class="pill warn">Load your file again<\/span>/.test(body), true);
+  check('page: the pass mark for trading comes from the settings', /needs ' \+ sgBig\(C\.pd_vol\)/.test(body), true);
+  const brief = ui.slice(ui.indexOf('function chatBrief(r) {'), ui.indexOf('function chatBox(r) {'));
+  check('page: the brief of a desk company says where each stretch began and how the day traded', /The price was ' \+ andList\(was\)/.test(brief) && /On the day of my file it moved between /.test(brief) && /shares changed hands/.test(brief), true);
+  check('page: the brief takes only a start the file gives, not one worked back from a return', /x\.start != null && x\.startX/.test(brief), true);
+  check('page: the example has the ten columns', ['Volume', 'Rel. Volume', 'Low', 'High', '20 MA', 'Change 1W', 'Change 1M', 'Change 3M', 'Change 6M', 'Change 1Y'].filter(h => !ui.includes("'" + h + "'")), []);
+}
+
 console.log('--- Dividends ---');
 { // What the file says about a dividend. Worked by hand; the companies are invented.
   const C = E.CONTROLS, T = '2026-11-19', dv = (o, t) => E.dividendOf(Object.assign({price: 100}, o), C, t === undefined ? T : t);
@@ -1128,7 +1241,7 @@ console.log('--- The guide keeps step with the page ---');
   const sorts = Object.keys(new Function(ui.match(/const SORTS = \{[\s\S]*?\n\};/)[0] + '\nreturn SORTS;')());
   check('guide: the page has nine named lists', Object.keys(LI).length, 9);
   check('guide: the engine and the page agree on the named lists', Object.keys(LI).slice().sort(), E.LISTS.slice().sort());
-  const lists = ['sale', 'put', 'A', '', 'near', 'moon', 'prem'].concat(Object.keys(LI)), parts = ['detail', 'vform', 'signs', 'run', 'owners', 'stand', 'price', 'chat', 'prem', 'put'];
+  const lists = ['sale', 'put', 'A', '', 'near', 'moon', 'prem'].concat(Object.keys(LI)), parts = ['detail', 'vform', 'signs', 'run', 'owners', 'stand', 'price', 'chat', 'prem', 'put', 'trade'];
   const gos = all(/<a\b[^>]*\bdata-go='([^']+)'[^>]*>([\s\S]*?)<\/a>/g, guide).map(x => [JSON.parse(x[1]), plain(x[2])]);
   const bad = gos.filter(([g]) => (g.list !== undefined && !lists.includes(g.list)) || (g.sort !== undefined && !sorts.includes(g.sort)) || (g.open !== undefined && g.open !== 'first') ||
     (g.box !== undefined && g.box !== 'self') || !g.el || !(parts.includes(g.el) || html.includes('id="' + g.el + '"')) || (parts.includes(g.el) && g.open !== 'first'));

@@ -65,6 +65,13 @@ price's drift, the conditions for the low end, and the sums of a put, which must
 give the worked example of the owner's playbook to the cent. Checks hold that the
 desk moves no company on or off any other list, that Prism leaves out no country
 unless the reader names one, and that the page adds nothing up into a score.
+The tile "Trading and price range" is worked by hand on two invented shares, one
+at its low for the year and one going sideways: where each stretch began, which
+lows and highs the file gives and which are only limits ("or lower", "or
+higher"), and the number of days back that decides it for a week, a month, three
+months and six. A check holds that the engine reads the ten columns behind the
+tile in that one reading and nowhere else, so they move no company on or off any
+list.
 
 ## After the yearly update
 
