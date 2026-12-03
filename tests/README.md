@@ -69,9 +69,11 @@ The tile "Trading and price range" is worked by hand on two invented shares, one
 at its low for the year and one going sideways: where each stretch began, which
 lows and highs the file gives and which are only limits ("or lower", "or
 higher"), and the number of days back that decides it for a week, a month, three
-months and six. A check holds that the engine reads the ten columns behind the
-tile in that one reading and nowhere else, so they move no company on or off any
-list.
+months and six. The mark for the day (up or down against the close of the day
+before) is worked by hand too, with the case of a share that opens higher than it
+closed and still ends the day lower. A check holds that the engine reads the
+columns behind the tile in that one reading and nowhere else, so they move no
+company on or off any list.
 
 ## After the yearly update
 

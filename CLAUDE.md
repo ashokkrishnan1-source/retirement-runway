@@ -15,7 +15,7 @@ no AI behind it; every number is computed in the browser by the engine in `index
 | `tools/cheatsheet.js`, `tools/cheatsheet.css` | Builds Prism's two-page cheat sheet as a PDF (see "The cheat sheet" under Prism). Not part of the checks or the workflow. |
 | `tools/guide-pdf.js`, `tools/guide-print.css` | Prints a guide as a PDF, from the guide's own lessons (see "A guide on paper" under "The guides"). Not part of the checks or the workflow. |
 | `tests/check-rules.js` | Checks against hand-worked answers, a scan for typed-in rule figures, checks that the guide names only what is on the page, and checks that every line of the answers has its note (125 in all). Run `node tests/check-rules.js` after any change to the engine, the rules, or a name on the page. |
-| `tests/check-prism.js` | Prism's engine checks on invented companies, and checks that Prism's guide names only what is on the page, and checks of the research tools (723 in all). Run `node tests/check-prism.js` after any change to Prism's engine or to a name on its page. |
+| `tests/check-prism.js` | Prism's engine checks on invented companies, and checks that Prism's guide names only what is on the page, and checks of the research tools (736 in all). Run `node tests/check-prism.js` after any change to Prism's engine or to a name on its page. |
 
 Inside `index.html`:
 - `<script id="engine">` holds all calculations: the `RULES` block (every tax and Social Security
@@ -221,7 +221,8 @@ tutorial. He then asked for a similar one for Prism, and said Open This First's 
     lesson's label ("Lesson 12") is looked up in the result, and it is printed again with the numbers filled in.
   - Prism's came to 20 US Letter pages (sent 2026-11-24), and to more once it had the two lessons on the price box
     (sent again 2026-11-28), the lessons on the chat and on the premium desk (2026-12-01) and the steps on the
-    tile "Trading and price range" (2026-12-02: 28 lessons, 28 pages). Runway's came to 17 once it had its
+    tile "Trading and price range" (2026-12-02: 28 lessons, 28 pages; again on 2026-12-03 with the mark for the
+    day). Runway's came to 17 once it had its
     line-by-line part (sent 2026-11-25).
   - Offered and not built: a two-page cheat sheet for Runway, like Prism's.
   - The PDF is never committed. **He keeps the copy he was sent: after a change to the guide that matters to a
@@ -238,7 +239,7 @@ format as the other tools; no AI, no live data.
 
 - **Never commit screener data or results from the owner's data.** The download is licensed to the owner. The
   built-in example is generated in the page (`exampleData`): invented companies whose symbols end in `.X`.
-  `tests/check-prism.js` (723 checks) also uses invented companies. `.gitignore` blocks `*.csv`, `*.xlsx`, `*.tsv`.
+  `tests/check-prism.js` (736 checks) also uses invented companies. `.gitignore` blocks `*.csv`, `*.xlsx`, `*.tsv`.
 - **It lists companies to research. It never recommends.** Keep that wording, and keep "not advice" in view.
 - `<script id="engine">` is pure (no page references; the test asserts it). Main pieces: `FIELDS` (columns and
   header spellings), `mapTable`, `run` (lanes, share classes, sector percentiles, the five questions, blocks, data
@@ -579,8 +580,8 @@ format as the other tools; no AI, no live data.
   company with listed options has "A put on it: the sums" (see the premium desk), which keeps a strike, a premium
   and an expiry for the company and sets the strike against each new price. It is not tied to the verdict.
 - `CONTROLS` are editable starting points, none tested against later returns: say so wherever results are shown.
-- `FIELDS`: the first spelling of each of the 122 columns was checked against the owner's real downloads (a
-  20-column file dated 2026-11-04 and the full 336-column file dated 2026-11-20); a check holds the 122 headings.
+- `FIELDS`: the first spelling of each of the 125 columns was checked against the owner's real downloads (a
+  20-column file dated 2026-11-04 and the full 336-column file dated 2026-11-20); a check holds the 125 headings.
   Twenty-seven were added on 2026-11-24: eight dividend columns, eleven for the signs, and eight for the
   banks' tests, the record against rivals and the use of cash. Nine more on 2026-11-28, for "What is the price
   counting on?": the year's low and high with their dates, the 50- and 200-day averages, and analysts' forecasts
@@ -589,7 +590,9 @@ format as the other tools; no AI, no live data.
   operating profit. Eight on 2026-12-01, for the premium desk: beta over five, two and one years, the current
   ratio, debt to equity, the RSI, and the change over three and six months. Ten on 2026-12-02, for "Trading and
   price range": the day's volume and how it compares with the usual, the day's low and high, the 20-day average,
-  and the change in the price alone over a week, a month, three months, six months and a year.
+  and the change in the price alone over a week, a month, three months, six months and a year. Three on
+  2026-12-03, for the mark on that tile's line for today: the change on the day, the close of the day before and
+  the open.
   Later spellings are guesses for other files, and a match on one is reported on the page as "matched by name
   only". What the full file taught us, so nobody has to find it twice:
   - Statement figures are already in US dollars, whatever currency the company reports in.
@@ -603,6 +606,10 @@ format as the other tools; no AI, no live data.
     `High` and `Volume` are the day's own, and `Dollar Vol.` is the day's volume times the price. The year's low
     and high count prices during the day, not only closes. There is no low or high for a week, a month, three or
     six months, and `Pos. Range` is the place in the day's range, not the year's.
+  - `% Change` is the day's change against `Prev. Close` (the two agree for all but a handful of rows), and `Open`
+    always lies inside the day's low and high. A share often opens away from its last close (by over 2% for a
+    fifth of the file on one day), so "down on the day" and "down since the open" can differ. The after-hours
+    columns (`Afterhr. Price` and the like) and `Gap (%)` are not read.
   - `Is SPAC` agrees with the shell lane. A negative `Int. Cov.` is an operating loss, and fails the strength
     question when there is net debt.
   - Strength still uses `Debt / EBITDA` before subtracting cash, which is stricter than the owner's Claude-chat
@@ -625,7 +632,7 @@ format as the other tools; no AI, no live data.
   followed companies. On the owner's file the saved state is about 90 KB on the first day (the scorecard is two
   thirds of it) and the record of signs grows to about 50 KB.
 - The built-in example carries made-up values for the newer columns too. Each batch of columns has its own random
-  stream (nine so far), so every earlier figure stays as it was. In the ninth, the made-up changes in the price
+  stream (ten so far), so every earlier figure stays as it was. In the ninth, the made-up changes in the price
   are kept inside the year's low and high, so that no stretch begins outside its own year; for some made-up
   companies they therefore differ from the made-up returns. It includes a few young fast growers so the
   moonshot list has something to show, and a made-up record of five earlier reports for every company
@@ -830,6 +837,14 @@ format as the other tools; no AI, no live data.
       and kept out of the limits. On his file the two differ only for companies that pay a dividend. A stretch's
       start lies outside the year's low and high for 3 companies in 5,500; a year's start does for about 65,
       because "52 weeks" and "a year" are a day apart.
+    - **Up or down on the day (`dayMark`).** On 2026-12-03 he asked: "Would you be able to mark if the stock dipped
+      or rose in today's trading day?" The line for today now starts with a tag, "▼ Down 2.5% today" or "▲ Up 1.5%
+      today" (or "Unchanged today"): the file's own change against the close of the day before. Under the day's low
+      and high it says where the share closed the day before and where it opened. The tag opens the line's note,
+      which adds the change since the open and says to read the mark beside the place of the price in the day's
+      range. The tag is the same quiet colour either way: on this desk a fall is no fault. A file stored before
+      these three columns says "Load your file again" on that line. The brief for a chat says how the day ended.
+      On his file of that day, ten of the eleven desk companies were down: the whole market fell.
     - One line carries the caution: a price near its low is where this trade begins, and also what every day of a
       long fall looks like, with the tag "Going sideways", "Sliding" or "Climbing" beside it. On the company the
       playbook was written on, the price sat at the low of every stretch and every stretch had begun higher.
@@ -839,7 +854,8 @@ format as the other tools; no AI, no live data.
     - The brief for a chat ("Take it to a chat") says the same for a desk company, in two lines: the price each
       stretch began at (only a start the file gives), the day's low and high, and the day's trading.
     - Left as they were: the rows of the list (he asked for the tile), the order of the other boxes, and the cheat
-      sheet (no name on it changed, and the desk's boxes were never in its list of boxes).
+      sheet (no name on it changed, and the desk's boxes were never in its list of boxes). Offered on 2026-12-03
+      and not built: the same up-or-down mark in the rows of the desk's list.
     - The checks' two sample shares are invented, like every figure in the tests. **A first draft had borrowed the
       low, the high and their dates from a company on his desk: do not do that, however handy the figures are.**
   - Offered and not built: keeping each desk company's price from every file he loads, so that after some months

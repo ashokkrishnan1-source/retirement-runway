@@ -54,7 +54,7 @@ check('date: text date', E.toDate('2026-11-04'), '2026-11-04');
 }
 
 console.log('--- The provider\'s full download ---');
-// The headings of the 122 columns Prism reads, spelled as the provider's full download (336 columns, 2026-11-20) spells
+// The headings of the 125 columns Prism reads, spelled as the provider's full download (336 columns, 2026-11-20) spells
 // them. Headings only: the values below are invented.
 { const FULL = ['Symbol', 'Company Name', 'Sector', 'Industry', 'Stock Price', 'Market Cap', 'Avg. Volume', 'Revenue', 'PE Ratio', 'EV/EBITDA',
     'Debt / EBITDA', 'Total Cash', 'Total Debt', 'Net Cash', 'FCF Yield', 'ROIC', 'Rev. Growth', 'FCF Growth', 'Shares Ch. (YoY)', 'Return 1Y',
@@ -68,7 +68,7 @@ console.log('--- The provider\'s full download ---');
     'ROA', 'Equity', 'Assets', 'CapEx', 'Investing CF', 'Debt Growth (YoY)', 'Goodwill', '10K Date',
     '52W Low', '52W Low Date', '52W High', '52W High Date', '50 MA', '200 MA', 'Rev Gr. This Y', 'EPS Gr. This Y', 'EPS Gr. Next Y',
     'Tax Rate', 'OpInc Growth (Q)', 'Beta (5Y)', 'Beta (2Y)', 'Beta (1Y)', 'Current Ratio', 'Debt / Equity', 'RSI', 'Return 3M', 'Return 6M',
-    'Volume', 'Rel. Volume', 'Low', 'High', '20 MA', 'Change 1W', 'Change 1M', 'Change 3M', 'Change 6M', 'Change 1Y'];
+    'Volume', 'Rel. Volume', 'Low', 'High', '20 MA', 'Change 1W', 'Change 1M', 'Change 3M', 'Change 6M', 'Change 1Y', '% Change', 'Prev. Close', 'Open'];
   // look-alike headings that are also in the download and must not be mistaken for the ones above
   const DECOYS = ['Shares Ch. (QoQ)', 'FCF Growth 3Y', 'EPS Growth 3Y', 'Rev. Growth (QoQ)', 'OpInc Growth 3Y', 'EPS Growth (QoQ)', 'Return 3Y', 'PE (3Y)', 'Short % Shares', 'FCF / EV', 'ND / Equity', '200MA Chg %', 'Rev Gr. Next Q', 'Earnings Date',
     'Div. Growth 3Y', 'Div. Growth 5Y', 'Div. Growth 10Y', 'Payout Ratio', 'Payment Date', 'Last Div.', 'Shareh. Yield',
@@ -77,7 +77,7 @@ console.log('--- The provider\'s full download ---');
     '52W Low Chg', 'ATH', 'ATH Date', 'ATL', '150 MA', '50vs200 MA', '20MA Chg %', 'Rev Gr. Next 3Y', 'Rev Gr. This Q', 'EPS Gr. Next 3Y', 'EPS Gr. Next Q', 'EPS Gr. This Q', 'Est. Rev. Growth', 'Est. EPS Growth',
     'Income Tax', 'Tax / Revenue', 'Pretax Margin', 'OpInc Growth 5Y',
     'RSI (W)', 'RSI (M)', 'Quick Ratio', 'Debt / FCF', 'Return YTD', 'Return 5Y', 'Sharpe', 'Short Ratio', 'Pos. Range',
-    'Dollar Vol.', 'Open', 'Prev. Close', '% Change', 'Float', 'Float (%)', 'Change YTD', 'Change 3Y', 'Change 5Y', 'Change 10Y', '150MA Chg %'];
+    'Dollar Vol.', 'Float', 'Float (%)', 'Change YTD', 'Change 3Y', 'Change 5Y', 'Change 10Y', '150MA Chg %', 'Gap (%)', 'Afterhr. Price', 'Afterhr. Close', 'Afterhr. Chg%'];
   const row = FULL.map(() => ''), set = (h, v) => { row[FULL.indexOf(h)] = v; };
   set('Symbol', 'zzz.x'); set('Stock Price', '40'); set('Market Cap', '2000000000'); set('FCF Yield', '9.00%'); set('FCF', '100000000'); set('ROIC', '12.50%');
   set('Shares Ch. (YoY)', '-0.21%'); set('CIK Code', '0000123456'); set('Price Date', '2026-11-19'); set('Ent. Value', '2500000000'); set('Int. Cov.', '-4.5');
@@ -90,6 +90,7 @@ console.log('--- The provider\'s full download ---');
   set('Tax Rate', '-6.50%'); set('OpInc Growth (Q)', '-18.25%');
   set('Beta (5Y)', '2.25'); set('Beta (2Y)', '1.9'); set('Beta (1Y)', '1.6'); set('Current Ratio', '12.5'); set('Debt / Equity', '0.065'); set('RSI', '31.4'); set('Return 3M', '-41.50%'); set('Return 6M', '-52.25%');
   set('Volume', '1250000'); set('Rel. Volume', '0.625'); set('Low', '39.2'); set('High', '41.05'); set('20 MA', '42.31'); set('Change 1W', '-3.25%'); set('Change 1M', '-6.50%'); set('Change 3M', '4.75%'); set('Change 6M', '-12.00%'); set('Change 1Y', '-20.00%');
+  set('% Change', '-1.85%'); set('Prev. Close', '40.75'); set('Open', '40.9');
   const m = E.mapTable(FULL.concat(DECOYS), [row.concat(DECOYS.map(() => '99'))]), r = m.rows[0];
   check('full download: every column Prism reads is found', Object.keys(m.report.found).length, E.FIELDS.length);
   check('full download: none missing', m.report.missing, []);
@@ -110,7 +111,8 @@ console.log('--- The provider\'s full download ---');
   check('full download: the tax rate and the latest quarter\'s operating profit', [Math.round(r.tax * 1e6) / 1e6, Math.round(r.oigq * 1e6) / 1e6], [-0.065, -0.1825]);
   check('full download: the columns of the premium desk', [r.beta5, r.beta2, r.beta1, r.cr, r.de, r.rsi, Math.round(r.ret3m * 1e6) / 1e6, Math.round(r.ret6m * 1e6) / 1e6], [2.25, 1.9, 1.6, 12.5, 0.065, 31.4, -0.415, -0.5225]);
   check('full download: a day\'s trading, its low and high, the 20-day average and the change in the price alone', [r.volt, r.relvol, r.dlow, r.dhigh, r.ma20v].concat([r.chg1w, r.chg1m, r.chg3m, r.chg6m, r.chg1y].map(x => Math.round(x * 1e6) / 1e6)), [1250000, 0.625, 39.2, 41.05, 42.31, -0.0325, -0.065, 0.0475, -0.12, -0.2]);
-  check('the engine reads 122 columns', E.FIELDS.length, 122);
+  check('full download: the change on the day, the close of the day before and the open', [Math.round(r.chgd * 1e6) / 1e6, r.pclose, r.dopen], [-0.0185, 40.75, 40.9]);
+  check('the engine reads 125 columns', E.FIELDS.length, 125);
   // a spelling that is only a guess is reported as one: "Ticker" and "Enterprise Value" are not the provider's headings
   check('a guessed spelling is reported', E.mapTable(['Ticker', 'Enterprise Value'], [['x', '5']]).report.guessed, ['sym', 'ev']);
   // The yield is free cash flow over the whole company's market value: 100m / 2,000m = 5%, though the file's column says 9%
@@ -699,6 +701,17 @@ console.log('--- Trading and price range ---');
   // the year: (25 - 18) / (40 - 18) = 0.3182; it began at 25 / 0.7 = 35.7143
   check('sideways: the year', [r4(row(b, 'y1').pos), r4(row(b, 'y1').start), b.own, b.today, b.rel], [0.3182, 35.7143, null, null, null]);
 
+  // Up or down on the day. The share at its low closed the day before at $8.50 and opened at $8.40; the file says it is
+  // down 5.9% on the day. 8 / 8.4 - 1 = -4.76% since the open. Today's line keeps no "began at": that is for the stretches.
+  const dayOf = o => row(R(Object.assign({}, low, o)), 'day');
+  check('today: the close of the day before, the file\'s own change on the day, the open, and the change since the open', [dayOf({pclose: 8.5, dopen: 8.4, chgd: -0.059}).prev, dayOf({pclose: 8.5, dopen: 8.4, chgd: -0.059}).move, dayOf({pclose: 8.5, dopen: 8.4, chgd: -0.059}).open, r4(dayOf({pclose: 8.5, dopen: 8.4, chgd: -0.059}).since)], [8.5, -0.059, 8.4, -0.0476]);
+  // with no change in the file it is worked out: 8 / 8.5 - 1 = -5.88%; with no close, the close is: 8 / 1.25 = 6.40
+  check('today: with only the close of the day before, the change is worked out', r4(dayOf({pclose: 8.5}).move), -0.0588);
+  check('today: with only the change, the close of the day before is worked out', [dayOf({chgd: 0.25}).prev, dayOf({chgd: 0.25}).move, dayOf({chgd: 0.25}).open, dayOf({chgd: 0.25}).since], [6.4, 0.25, null, null]);
+  check('today: a share can open higher than it closed and still end the day lower', [dayOf({pclose: 8.1, dopen: 8.5}).move < 0, dayOf({pclose: 7.9, dopen: 8.5}).move > 0, dayOf({pclose: 7.9, dopen: 8.5}).since < 0], [true, true, true]);
+  check('today: a file that says neither gives no mark', [dayOf({}).move, dayOf({}).prev, dayOf({}).open], [null, null, null]);
+  check('today: the line still has no "began at", and stays out of the stretches\' limits', [dayOf({pclose: 9.9, dopen: 8.4}).start, dayOf({pclose: 9.9, dopen: 8.4}).chg, row(R(Object.assign({}, low, {pclose: 99})), 'w1').hi], [null, null, 10]);
+
   // When is the year's low a stretch's own? Only when its day is surely inside: 6 days back for a week, 27 for a month,
   // 88 for three months, 180 for six. One day more and the stretch says "or lower".
   const flat = {price: 10, dlow: 9.9, dhigh: 10.1, low52: 8, high52: 15, chg1w: 0, chg1m: 0, chg3m: 0, chg6m: 0, chg1y: 0}, back = n => new Date(Date.UTC(2026, 10, 12) - n * 864e5).toISOString().slice(0, 10);
@@ -726,14 +739,15 @@ console.log('--- Trading and price range ---');
 
   // on the invented sector: the reading is a reading. The columns move no company on or off any list, and change no order.
   const add = (r, i) => Object.assign(r, {beta5: 2.5, beta2: 2, beta1: 1.8, cr: 5, de: 0.1, rsi: 30 + i % 20, ret3m: -0.1, ret6m: i % 2 ? -0.5 : 0.05, low52: r.price * 0.9, high52: r.price * 2, ma200v: r.price * (i % 2 ? 2 : 1), opt: 'Yes', vol: 5e6});
-  const more = (r, i) => Object.assign(add(r, i), {volt: 1e6 * (1 + i % 7), relvol: 0.2 * (1 + i % 7), dlow: r.price * 0.97, dhigh: r.price * 1.02, ma20v: r.price * (i % 3 ? 1.1 : 0.9), chg1w: -0.3 + 0.05 * (i % 9), chg1m: 0.2 - 0.04 * (i % 11), chg3m: -0.4, chg6m: 0.5, chg1y: -0.6});
+  const more = (r, i) => Object.assign(add(r, i), {volt: 1e6 * (1 + i % 7), relvol: 0.2 * (1 + i % 7), dlow: r.price * 0.97, dhigh: r.price * 1.02, ma20v: r.price * (i % 3 ? 1.1 : 0.9), chg1w: -0.3 + 0.05 * (i % 9), chg1m: 0.2 - 0.04 * (i % 11), chg3m: -0.4, chg6m: 0.5, chg1y: -0.6,
+    chgd: -0.08 + 0.03 * (i % 6), pclose: r.price * (1 + 0.01 * (i % 5)), dopen: r.price * 0.99});
   const before = E.run(universe().map(add), {}, {today: T}), after = E.run(universe().map(more), {}, {today: T});
   const key = r => [r.sym, r.Q, r.V, r.P, r.T, r.g, r.n5, r.lists, r.grade, r.alist, r.onSale, r.moon, r.slipping, r.impg, r.ceiling, r.blocks, r.hold, r.flags, r.prem, r.trend6, r.entry, r.put, r.pool];
   check('reading only: every company is scored, graded, listed and ordered the same with or without the columns', after.rows.map(key), before.rows.map(key));
   check('reading only: every list is the same', JSON.stringify(E.memberships(after.rows, ['Q', 'V', 'S', 'P', 'T'])), JSON.stringify(E.memberships(before.rows, ['Q', 'V', 'S', 'P', 'T'])));
-  check('reading only: the file is known to have a day\'s figures, or to lack them', [before.can.day, after.can.day], [false, true]);
+  check('reading only: the file is known to have a day\'s figures, or to lack them', [before.can.day, after.can.day, before.can.move, after.can.move], [false, true, false, true]);
   const eng2 = eng.slice(eng.indexOf('function tradeRead('), eng.indexOf('/* The sums of a cash-secured put'));
-  check('reading only: the engine reads the new columns in tradeRead and nowhere else', ['volt', 'relvol', 'dlow', 'dhigh', 'ma20v', 'chg1w', 'chg1m', 'chg3m', 'chg6m', 'chg1y'].filter(k => new RegExp('\\br\\.' + k + '\\b').test(eng.replace(eng2, ''))), []);
+  check('reading only: the engine reads the new columns in tradeRead and nowhere else', ['volt', 'relvol', 'dlow', 'dhigh', 'ma20v', 'chg1w', 'chg1m', 'chg3m', 'chg6m', 'chg1y', 'chgd', 'pclose', 'dopen'].filter(k => new RegExp('\\br\\.' + k + '\\b').test(eng.replace(eng2, ''))), []);
 
   // the page
   const ui = html.slice(html.indexOf('</script>', html.indexOf('<script id="engine">')));
@@ -755,7 +769,13 @@ console.log('--- Trading and price range ---');
   const brief = ui.slice(ui.indexOf('function chatBrief(r) {'), ui.indexOf('function chatBox(r) {'));
   check('page: the brief of a desk company says where each stretch began and how the day traded', /The price was ' \+ andList\(was\)/.test(brief) && /On the day of my file it moved between /.test(brief) && /shares changed hands/.test(brief), true);
   check('page: the brief takes only a start the file gives, not one worked back from a return', /x\.start != null && x\.startX/.test(brief), true);
-  check('page: the example has the ten columns', ['Volume', 'Rel. Volume', 'Low', 'High', '20 MA', 'Change 1W', 'Change 1M', 'Change 3M', 'Change 6M', 'Change 1Y'].filter(h => !ui.includes("'" + h + "'")), []);
+  check('page: the example has the thirteen columns', ['Volume', 'Rel. Volume', 'Low', 'High', '20 MA', 'Change 1W', 'Change 1M', 'Change 3M', 'Change 6M', 'Change 1Y', 'Prev. Close', 'Open', '% Change'].filter(h => !ui.includes("'" + h + "'")), []);
+  check('page: today\'s line is marked up or down, and the mark opens the line\'s note', /tag\('mute', 'g_day', dayMark\(x\.move\), r\)/.test(body) && /const dayMark = c => Math\.abs\(c\) < 0\.0005 \? 'Unchanged today' : \(c < 0 \? '▼ Down ' : '▲ Up '\) \+ pct\(Math\.abs\(c\)\) \+ ' today';/.test(ui), true);
+  check('page: the mark is the same quiet colour either way: a fall is no fault on this desk', /tag\('(good|bad|warn)', 'g_day'/.test(ui), false);
+  check('page: the line says where it closed the day before and where it opened', /'closed the day before at ' \+ price\(x\.prev\)/.test(body) && /'opened at ' \+ price\(x\.open\)/.test(body), true);
+  check('page: a stored file from before the day\'s change is told to load again, on that line', /OLDER && !RES\.can\.move \? '<span class="pill warn">Load your file again<\/span> to see whether it ended the day up or down/.test(body), true);
+  check('page: the note says the mark and the place of the price are read together', /Down on the day and near the day\\'s low: it was still falling when the day ended/.test(ui), true);
+  check('page: the brief says how the day ended', /', and ended ' \+ moved\(dy\.move, 'up', 'down'\) \+ ' on the day'/.test(brief), true);
 }
 
 console.log('--- Dividends ---');

@@ -513,7 +513,10 @@ var FIELDS = [
      and high, the 20-day average, and the change in the price alone over five stretches (the "return" columns
      above count dividends too, so they cannot say what the price was) */
   ['volt', 'n', 'volume'], ['relvol', 'n', 'relvolume'], ['dlow', 'n', 'low'], ['dhigh', 'n', 'high'], ['ma20v', 'n', '20ma'],
-  ['chg1w', 'p', 'change1w'], ['chg1m', 'p', 'change1m'], ['chg3m', 'p', 'change3m'], ['chg6m', 'p', 'change6m'], ['chg1y', 'p', 'change1y']
+  ['chg1w', 'p', 'change1w'], ['chg1m', 'p', 'change1m'], ['chg3m', 'p', 'change3m'], ['chg6m', 'p', 'change6m'], ['chg1y', 'p', 'change1y'],
+  /* for the mark on the tile's line for today, up or down on the day: the change against the close of the day
+     before, that close, and where the day opened */
+  ['chgd', 'p', 'change'], ['pclose', 'n', 'prevclose'], ['dopen', 'n', 'open']
 ];
 var VERIFIED = FIELDS.length;   /* how many columns have a checked first spelling: all of them */
 
@@ -961,7 +964,9 @@ function run(rows, controls, opt) {
     /* prem: the file has what the premium desk tests: a beta and the two balance-sheet ratios */
     prem: (has('beta5') || has('beta2') || has('beta1')) && has('cr') && has('de'),
     /* day: the file gives today's trading and today's low and high, for "Trading and price range" */
-    day: has('volt') && has('dlow') && has('dhigh')};
+    day: has('volt') && has('dlow') && has('dhigh'),
+    /* move: the file says whether the price ended the day up or down */
+    move: has('chgd') || has('pclose')};
   return {rows: rows, C: C, avail: avail, scored: ref.length, can: can};
 }
 
@@ -1119,6 +1124,10 @@ function entryRead(r, C, rng) {
                     startX is then false, and the figure is kept out of the limits.
                     pos: the place of today's price between lo and hi, 0 at the low and 1 at the high, given only
                     when both are the figures themselves. loD, hiD: the days the year's low and high were set.
+                    Today's line has four figures of its own: prev, the close of the day before; move, the change
+                    on the day against that close (the file's own figure where it has one); open, where the day
+                    opened; since, the change since the open. A share can open higher than it closed and still end
+                    the day lower, so move and since need not point the same way.
      own            the reader's own range (rng), with the place of today's price in it
      avg            the 20-, 50- and 200-day averages, and today's price against each
    Nothing here plays a part in a test, a list or an order. */
@@ -1130,7 +1139,9 @@ function tradeRead(r, rng, today) {
   var yLo = r.low52 > 0 ? r.low52 : null, yHi = r.high52 > 0 && !(r.high52 < yLo) ? r.high52 : null;
   var ago = function (d) { var n = d && today ? daysBetween(d, today) : null; return n != null && n >= 0 ? n : null; }, loAgo = yLo ? ago(r.low52d) : null, hiAgo = yHi ? ago(r.high52d) : null;
   var begin = function (chg, ret) { var c = chg != null ? chg : ret; return c != null && c > -1 ? {p: px / (1 + c), chg: c, x: chg != null} : null; };
-  var day = r.dlow > 0 && r.dhigh >= r.dlow ? {k: 'day', lo: r.dlow, loX: true, hi: r.dhigh, hiX: true, pos: place(r.dlow, r.dhigh), start: null, chg: null, startX: false} : null;
+  var prev = r.pclose > 0 ? r.pclose : r.chgd != null && r.chgd > -1 ? px / (1 + r.chgd) : null, move = r.chgd != null ? r.chgd : r.pclose > 0 ? px / r.pclose - 1 : null;
+  var day = r.dlow > 0 && r.dhigh >= r.dlow ? {k: 'day', lo: r.dlow, loX: true, hi: r.dhigh, hiX: true, pos: place(r.dlow, r.dhigh), start: null, chg: null, startX: false,
+    prev: prev, move: move, open: r.dopen > 0 ? r.dopen : null, since: r.dopen > 0 ? px / r.dopen - 1 : null} : null;
   /* the limits widen as the stretches lengthen: whatever lies inside a week lies inside a month */
   var lim = {lo: day ? Math.min(day.lo, px) : px, hi: day ? Math.max(day.hi, px) : px}, mid = [];
   [['w1', r.chg1w, r.ret1w, 6, null], ['m1', r.chg1m, r.ret1m, 27, r.ma20v], ['m3', r.chg3m, r.ret3m, 88, r.ma50v], ['m6', r.chg6m, r.ret6m, 180, null]].forEach(function (a) {
@@ -1764,7 +1775,8 @@ const FLABEL = {sym: 'Symbol', name: 'Company name', sector: 'Sector', industry:
   roa: 'ROA', equity: 'Shareholders\' equity', assets: 'Total assets', capex: 'Capital expenditures', invcf: 'Investing cash flow', debtg: 'Debt growth (1 year)', goodwill: 'Goodwill', tenk: 'Annual report date',
   low52: '52-week low', low52d: '52-week low date', high52: '52-week high', high52d: '52-week high date', ma50v: '50-day average', ma200v: '200-day average', revgt: 'Revenue growth this year (forecast)', epsgt: 'EPS growth this year (forecast)', epsgn: 'EPS growth next year (forecast)', tax: 'Tax rate', oigq: 'Operating income growth latest quarter',
   beta5: 'Beta 5-year', beta2: 'Beta 2-year', beta1: 'Beta 1-year', cr: 'Current ratio', de: 'Debt / equity', rsi: 'RSI', ret3m: 'Return 3 months', ret6m: 'Return 6 months',
-  volt: 'Volume today', relvol: 'Relative volume', dlow: 'Low today', dhigh: 'High today', ma20v: '20-day average', chg1w: 'Price change 1 week', chg1m: 'Price change 1 month', chg3m: 'Price change 3 months', chg6m: 'Price change 6 months', chg1y: 'Price change 1 year'};
+  volt: 'Volume today', relvol: 'Relative volume', dlow: 'Low today', dhigh: 'High today', ma20v: '20-day average', chg1w: 'Price change 1 week', chg1m: 'Price change 1 month', chg3m: 'Price change 3 months', chg6m: 'Price change 6 months', chg1y: 'Price change 1 year',
+  chgd: 'Price change today', pclose: 'Previous close', dopen: 'Open today'};
 /* label, explanation, whether it hides the row by default */
 const FL = {
   fcf_hi: ['Cash yield looks too high', 'A free-cash-flow yield this high is usually a one-off, customer money, a cycle peak or a data error.'],
@@ -1879,7 +1891,7 @@ function exampleData() {
     'ROA', 'Equity', 'Assets', 'CapEx', 'Investing CF', 'Debt Growth (YoY)', 'Goodwill', '10K Date', 'Shares Insiders', 'Buyback Yield', 'SBC',
     '52W High', '52W High Date', '52W Low', '52W Low Date', '50 MA', '200 MA', 'Rev Gr. This Y', 'EPS Gr. This Y', 'EPS Gr. Next Y', 'Tax Rate', 'OpInc Growth (Q)',
     'Beta (5Y)', 'Beta (2Y)', 'Beta (1Y)', 'Current Ratio', 'Debt / Equity', 'RSI', 'Return 3M', 'Return 6M',
-    'Volume', 'Rel. Volume', 'Low', 'High', '20 MA', 'Change 1W', 'Change 1M', 'Change 3M', 'Change 6M', 'Change 1Y'];
+    'Volume', 'Rel. Volume', 'Low', 'High', '20 MA', 'Change 1W', 'Change 1M', 'Change 3M', 'Change 6M', 'Change 1Y', 'Prev. Close', 'Open', '% Change'];
   /* a second stream of made-up numbers for the newer columns, so the first twenty stay as they were */
   let a2 = 20261120; const rnd2 = () => { a2 |= 0; a2 = a2 + 0x6D2B79F5 | 0; let t = Math.imul(a2 ^ a2 >>> 15, 1 | a2); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const n2 = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd2(); return (u - 3) / 0.7071; };
@@ -1909,6 +1921,9 @@ function exampleData() {
   /* a ninth stream, for "Trading and price range": a day's trading, its low and high, and the price each stretch began at */
   let a9 = 20261202; const rnd9 = () => { a9 |= 0; a9 = a9 + 0x6D2B79F5 | 0; let t = Math.imul(a9 ^ a9 >>> 15, 1 | a9); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const n9 = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd9(); return (u - 3) / 0.7071; };
+  /* a tenth stream, for the day itself: where it opened and where it had closed the day before */
+  let a10 = 20261203; const rnd10 = () => { a10 |= 0; a10 = a10 + 0x6D2B79F5 | 0; let t = Math.imul(a10 ^ a10 >>> 15, 1 | a10); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const n10 = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd10(); return (u - 3) / 0.7071; };
   const IX = h => headers.indexOf(h);
   const data = [], names = {}, syms = {};
   SEC.forEach(sec => { for (let n = 0; n < sec[5]; n++) {
@@ -1984,7 +1999,11 @@ function exampleData() {
       { const P = d[IX('Stock Price')], yHi = d[IX('52W High')], yLo = d[IX('52W Low')], dy = d[IX('Div. Yield')] || 0, rel = Math.min(4, Math.max(0.3, Math.exp(0.35 * n9()))), w = d[IX('ATR')] * (0.6 + 0.8 * rnd9()), u = rnd9();
         const within = v => Math.min(yHi * 0.99, Math.max(yLo * 1.01, v)), chg = (h, yrs) => +(P / within(P / (1 + d[IX(h)] - dy * yrs)) - 1).toFixed(4);
         d.push(Math.round(d[IX('Avg. Volume')] * rel), +rel.toFixed(2), +Math.max(yLo, P - u * w).toFixed(2), +Math.min(yHi, P + (1 - u) * w).toFixed(2), +within(P / (1 + 0.5 * d[IX('50MA Chg %')] + 0.008 * n9())).toFixed(2),
-          chg('Return 1W', 0), chg('Return 1M', 0), chg('Return 3M', 0.25), chg('Return 6M', 0.5), chg('Return 1Y', 1)); } }
+          chg('Return 1W', 0), chg('Return 1M', 0), chg('Return 3M', 0.25), chg('Return 6M', 0.5), chg('Return 1Y', 1)); }
+      /* The day itself. It opened somewhere between its low and its high, a little away from where it had closed the
+         day before, and the change on the day follows from that close. */
+      { const P = d[IX('Stock Price')], lo = d[IX('Low')], hi = d[IX('High')], open = +(lo + rnd10() * (hi - lo)).toFixed(2), prev = +Math.min(d[IX('52W High')], Math.max(d[IX('52W Low')], open * (1 + 0.012 * n10()))).toFixed(2);
+        d.push(prev, open, +(P / prev - 1).toFixed(4)); } }
   } });
   const m = mapTable(headers, data);
   /* A made-up record of the five reports before the latest, built the way the real one is: one earlier "file" at a
@@ -2498,9 +2517,14 @@ Object.assign(HELP, {
         (x.start != null ? ' A year ago it was ' + (x.startX ? '' : 'about ') + price(x.start) + ': ' + moved(x.chg) + ' since.' : '') + '</p>' : '<p>The file has no low and high of the year for this company.</p>') +
       '<p>Look at the two days as well as the two prices. A low set days ago and a high set long ago describe a fall. Lows and highs that take turns describe a range.</p>'; },
   g_day: b => { const r = rowOf(b); if (!r) return ''; const x = tradeOf(r).rows.find(y => y.k === 'day');
-    return '<p><b>Today.</b> The lowest and the highest price on the day of ' + (DATA.meta.example ? 'the example' : 'your file' + (DATA.meta.dateFrom === 'price' ? ', ' + day(DATA.meta.date) : '')) + '.</p>' +
-      (x ? '<p>' + esc(r.sym) + ': ' + price(x.lo) + ' to ' + price(x.hi) + '. The price of ' + price(r.price) + ' is ' + upWords(x.pos) + '.</p>' : '<p>The file has no low and high of the day for this company.</p>') +
-      '<p>If the file was downloaded while the market was open, the day was not over yet.</p>'; },
+    let h = '<p><b>Today.</b> The lowest and the highest price on the day of ' + (DATA.meta.example ? 'the example' : 'your file' + (DATA.meta.dateFrom === 'price' ? ', ' + day(DATA.meta.date) : '')) + ', and whether the price ended that day up or down.</p>';
+    if (!x) return h + '<p>The file has no low and high of the day for this company.</p>';
+    h += '<p>' + esc(r.sym) + ': ' + price(x.lo) + ' to ' + price(x.hi) + '. The price of ' + price(r.price) + ' is ' + upWords(x.pos) + '.</p>';
+    if (x.move != null) h += '<p><b>' + capFirst(moved(x.move)) + ' on the day.</b> ' + (x.prev != null ? 'It closed the day before at ' + price(x.prev) + ' and stands at ' + price(r.price) + '. ' : '') +
+      (x.open != null ? 'It opened at ' + price(x.open) + (x.since != null ? ', and is ' + moved(x.since) + ' since the open' : '') + '.' : '') + '</p>' +
+      '<p>Read the mark beside the place of the price. Down on the day and near the day\'s low: it was still falling when the day ended. Down on the day but well up from the low: it had begun to come back.</p>';
+    else h += '<p>' + (OLDER && !RES.can.move ? 'Load your file again to see whether it ended the day up or down.' : 'The file does not say whether it ended the day up or down.') + '</p>';
+    return h + '<p>If the file was downloaded while the market was open, the day was not over yet.</p>'; },
   g_own: b => { const r = rowOf(b); if (!r) return ''; const o = tradeOf(r).own;
     return '<p><b>Your range.</b> The floor and the top that you read off the chart and typed for this company. It is the one range here that is yours and not the file\'s.</p>' +
       (o ? '<p>' + esc(r.sym) + ': ' + price(o.lo) + ' to ' + price(o.hi) + '. Today\'s price of ' + price(r.price) + ' is ' + (o.broke ? '<b>under your floor</b>' : upWords(o.pos)) + '.</p>' : '') +
@@ -3134,6 +3158,7 @@ const upWords = pos => pos <= 0.005 ? 'at the low' : pos >= 0.995 ? 'at the high
 const rbar = pos => '<span class="rbar" aria-hidden="true"><i style="left:' + Math.round(Math.min(1, Math.max(0, pos)) * 100) + '%"></i></span>';
 const loHi = x => price(x.lo) + (x.loX ? '' : ' or lower') + ' to ' + price(x.hi) + (x.hiX ? '' : ' or higher');
 const moved = c => Math.abs(c) < 0.0005 ? 'unchanged' : (c < 0 ? 'down ' : 'up ') + pct(Math.abs(c));
+const dayMark = c => Math.abs(c) < 0.0005 ? 'Unchanged today' : (c < 0 ? '▼ Down ' : '▲ Up ') + pct(Math.abs(c)) + ' today';
 const relWords = x => x >= 0.95 && x < 1.05 ? 'about its usual' : (x >= 10 ? String(Math.round(x)) : x < 0.1 ? x.toFixed(2) : x.toFixed(1)) + ' times its usual';
 const andList = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '';
 function avgWords(a) {
@@ -3150,10 +3175,13 @@ function tradeBox(r) {
   h += '<div class="trgw"><div class="kv w"><span>' + tipFor(r, 'g_shares', 'Shares traded') + ' on an average day: ' + (t.shares == null ? NOFIG : sgBig(t.shares) + (t.worth != null ? ', worth about ' + money(t.worth) : '')) + '</span><b>' + (T === true ? '✓' : T === false ? '✗' : '?') + '</b><i>needs ' + sgBig(C.pd_vol) + '</i>' +
     '<span>' + tipFor(r, 'g_today', 'Traded today') + ': ' + (t.today == null ? NOFIG : sgBig(t.today) + (t.rel != null ? ', ' + relWords(t.rel) : '')) + '</span><b></b><i></i></div>';
   h += '<div class="trg h"><span></span><span>Low to high</span><span>Today\'s price, ' + price(r.price) + '</span></div>';
-  t.rows.forEach(x => { const a = [];
+  t.rows.forEach(x => { const a = [], today = x.k === 'day';
+    /* today's line says first whether the price ended the day up or down: the owner asked for that mark on 2026-12-03 */
+    const mark = !today ? '' : x.move != null ? tag('mute', 'g_day', dayMark(x.move), r) + ' ' : OLDER && !RES.can.move ? '<span class="pill warn">Load your file again</span> to see whether it ended the day up or down. ' : '';
+    const sub = x.k === 'y1' ? [x.loD ? 'low on ' + day(x.loD) : '', x.hiD ? 'high on ' + day(x.hiD) : ''] : today ? [x.prev != null ? 'closed the day before at ' + price(x.prev) : '', x.open != null ? 'opened at ' + price(x.open) : ''] : [];
     if (x.pos != null) a.push(rbar(x.pos) + '<b>' + upWords(x.pos) + '</b>');
     if (x.start != null) a.push('began at ' + (x.startX ? '' : 'about ') + price(x.start) + ', ' + moved(x.chg) + ' since');
-    h += line(x.k, STRETCH[x.k][0], loHi(x), x.k === 'y1' ? [x.loD ? 'low on ' + day(x.loD) : '', x.hiD ? 'high on ' + day(x.hiD) : ''].filter(Boolean).join(' · ') : '', a.join(' · ')); });
+    h += line(x.k, STRETCH[x.k][0], loHi(x), sub.filter(Boolean).join(' · '), mark + a.join(' · ')); });
   if (!t.rows.length) h += '<div class="trg"><span>Low to high</span><span>' + NOFIG + '</span><span></span></div>';
   if (t.own) h += line('own', 'Your range', price(t.own.lo) + ' to ' + price(t.own.hi), '', t.own.broke ? rbar(0) + '<b>under your floor</b>' : rbar(t.own.pos) + '<b>' + upWords(t.own.pos) + '</b>');
   if (t.avg.length) h += line('avg', 'Averages', t.avg.map(x => '<span class="nw">' + AVGN[x.k] + ' ' + price(x.p) + '</span>').join(' · '), '', avgWords(t.avg));
@@ -3229,7 +3257,7 @@ function chatBrief(r) {
     if (d.six != null && d.off != null) li('Over six months the price is ' + way(d.six) + (d.three != null ? ' (three months: ' + way(d.three) + ')' : '') + ', and it is ' + pct(Math.abs(d.off)) + (d.off < 0 ? ' below' : ' above') + ' its 200-day average. My screener reads that as ' + (DRIFT[d.word] ? DRIFT[d.word][1].toLowerCase() : 'no clear direction') + '.');
     /* what the tile "Trading and price range" shows: where each stretch began, and the day's trading */
     { const t = tradeOf(r), ago = {w1: 'a week', m1: 'a month', m3: 'three months', m6: 'six months', y1: 'a year'}, was = t.rows.filter(x => x.start != null && x.startX).reverse().map(x => price(x.start) + ' ' + ago[x.k] + ' ago'), dy = t.rows.find(x => x.k === 'day');
-      if (was.length) li('The price was ' + andList(was) + '.' + (dy ? ' On the day of my file it moved between ' + price(dy.lo) + ' and ' + price(dy.hi) + '.' : ''));
+      if (was.length) li('The price was ' + andList(was) + '.' + (dy ? ' On the day of my file it moved between ' + price(dy.lo) + ' and ' + price(dy.hi) + (dy.move != null ? ', and ended ' + moved(dy.move, 'up', 'down') + ' on the day' : '') + '.' : ''));
       if (t.today != null && t.rel != null) li('On that day ' + sgBig(t.today) + ' shares changed hands, ' + relWords(t.rel) + '.'); }
     if (rg) li('From its chart I take its range to be ' + price(rg[0]) + ' to ' + price(rg[1]) + '. ' + (e.broke ? 'Today\'s price is under that floor.' : 'Today\'s price is ' + p0(Math.min(1, Math.max(0, e.pos))) + ' of the way up it.'));
     if (r.rsi != null || r.short != null) li([r.rsi != null ? 'RSI ' + Math.round(r.rsi) : '', r.short != null ? pct(r.short) + ' of the traded shares are sold short' : ''].filter(Boolean).join('; ') + '.');
@@ -3722,7 +3750,7 @@ function drawHow() {
     '<div><b>Research from the filings.</b> Prism reads no filing and has no AI. A research file, made outside this page by a reader working from the annual report and the proxy statement that a company files with the regulator, adds what a download cannot: who its rivals are and what their reports say of it, what its managers did with its cash over ten years, and how they pay themselves. Each finding carries the passage it rests on and a link to the filing, and a program threw away any finding whose passage was not in the filing. The ten-year figures are the company\'s own reported ones. Prism works the same without a research file. With one, it is still a reading by an AI of documents written by the company: evidence to weigh, not a verdict, and not advice.</div>' +
     '<div><b>The premium desk.</b> A list for one particular trade: selling puts for the premium on a share that swings hard but has kept coming back, without wanting to own it. A company is on it when it passes ten tests: a share price from ' + price(C.pd_pmin) + ' to ' + price(C.pd_pmax) + ', a market value from ' + money(C.pd_cmin) + ' to ' + money(C.pd_cmax) + ', ' + sgBig(C.pd_vol) + ' shares or more traded a day, listed options, a beta of ' + C.pd_beta + ' or more, bills due this year covered ' + C.pd_cr + ' times, debt of at most ' + p0(C.pd_de) + ' of the owners\' money, more cash than debt, a share count growing no more than ' + pct(C.pd_dil) + ' a year, and cash after debt for ' + C.pd_runway + ' years at today\'s spending. The business itself is not judged. ' +
       'A file cannot show a range, so Prism says only what it can: "going sideways" when the price is within ' + pct(C.pd_drift) + ' of where it was six months ago and within ' + pct(C.pd_off) + ' of its 200-day average, "sliding" when it is down by more than both, "climbing" when it is well up. You read the chart and type the floor and the top; Prism then places each new price between them, tags a company "low in its range" when the playbook\'s three conditions hold, and says when a price falls under your floor. ' +
-      'A company on the desk, or close to it, opens with a tile, "Trading and price range": the shares traded on an average day and on the day of the file, and a line for each stretch from the past year down to the day, with its low and high, where today\'s price stands between them, and the price the stretch began at. A file gives a low and a high for the day and for the past year only. For a week, a month, three months and six months Prism shows the least the range can be: the lowest and the highest of the prices known to lie inside the stretch (where it began, where the shorter stretches began, the day\'s low and high, and the 20-day or 50-day average), or the year\'s own low or high when its day falls inside the stretch. A limit reads "or lower" or "or higher"; the chart has the real figure. The tile plays no part in any list. ' +
+      'A company on the desk, or close to it, opens with a tile, "Trading and price range": the shares traded on an average day and on the day of the file, and a line for each stretch from the past year down to the day, with its low and high, where today\'s price stands between them, and the price the stretch began at. The line for the day itself is marked up or down: the change against the close of the day before, as the file gives it. A file gives a low and a high for the day and for the past year only. For a week, a month, three months and six months Prism shows the least the range can be: the lowest and the highest of the prices known to lie inside the stretch (where it began, where the shorter stretches began, the day\'s low and high, and the 20-day or 50-day average), or the year\'s own low or high when its day falls inside the stretch. A limit reads "or lower" or "or higher"; the chart has the real figure. The tile plays no part in any list. ' +
       'A second box works the sums of a put you type in: what it pays on the cash set aside, the break-even and the most it can lose. Prism has no option prices and suggests no strike. The marks come from a playbook and none is tested. These are speculative companies: a range can break, and one break can cost more than many premiums. The desk feeds no other list.</div>' +
     '<div><b>Take it to a chat.</b> Prism has no AI. An opened company can hand itself over to one that you use: a box at the top holds a brief in plain words, with what Prism found, the company\'s figures from your file, and the questions a file cannot answer, chosen by what was found (a price that fell after results, a quarter that turned down, a profit lifted by a tax credit, heavy stock pay). You copy it and paste it into a chat. Prism sends nothing anywhere, and the brief leaves out your verdict and notes. Nothing checks what a chat says back.</div>' +
     '<div><b>Two cautions a year\'s figures hide.</b> "Profit lifted by a tax credit" is shown when the tax rate is below zero in a year of profit. "Latest quarter down" is shown when operating profit fell ' + pct(C.flag_q) + ' or more in the latest quarter while the year as a whole still looks fine. Both are cautions only: they hide no row and change no test, list or order.</div>' +
