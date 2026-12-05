@@ -60,6 +60,15 @@ any list. The same goes for the two cautions (a profit lifted by a tax credit, a
 latest quarter that turned down), and the brief that an opened company prepares
 for an AI chat is held to its rules: it leaves out the reader's verdict and
 notes, asks for sources, asks for no recommendation, and is sent nowhere.
+The moonshot lists are checked on an invented company: the four tests every
+moonshot must pass, each at its mark; the five ways in, each at its marks, with
+the three signs of "turning the corner" one by one; and the sums of a double
+worked by hand (what sales growth would do it alone, what a dollar of sales must
+fetch at the company's own pace, what it must keep as profit, and where the
+share would stand if the market paid half as much). Checks hold that the reading
+moves no company on or off any other list, that every line of the box has its
+note, that the box gives no odds, target or advice, and that the scorecard
+counts who doubled and who lost half.
 The premium desk has its ten tests checked at each pass mark, the reading of a
 price's drift, the conditions for the low end, and the sums of a put, which must
 give the worked example of the owner's playbook to the cent. Checks hold that the

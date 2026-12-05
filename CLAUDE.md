@@ -15,7 +15,7 @@ no AI behind it; every number is computed in the browser by the engine in `index
 | `tools/cheatsheet.js`, `tools/cheatsheet.css` | Builds Prism's two-page cheat sheet as a PDF (see "The cheat sheet" under Prism). Not part of the checks or the workflow. |
 | `tools/guide-pdf.js`, `tools/guide-print.css` | Prints a guide as a PDF, from the guide's own lessons (see "A guide on paper" under "The guides"). Not part of the checks or the workflow. |
 | `tests/check-rules.js` | Checks against hand-worked answers, a scan for typed-in rule figures, checks that the guide names only what is on the page, and checks that every line of the answers has its note (125 in all). Run `node tests/check-rules.js` after any change to the engine, the rules, or a name on the page. |
-| `tests/check-prism.js` | Prism's engine checks on invented companies, and checks that Prism's guide names only what is on the page, and checks of the research tools (736 in all). Run `node tests/check-prism.js` after any change to Prism's engine or to a name on its page. |
+| `tests/check-prism.js` | Prism's engine checks on invented companies, and checks that Prism's guide names only what is on the page, and checks of the research tools (815 in all). Run `node tests/check-prism.js` after any change to Prism's engine or to a name on its page. |
 
 Inside `index.html`:
 - `<script id="engine">` holds all calculations: the `RULES` block (every tax and Social Security
@@ -160,7 +160,8 @@ tutorial. He then asked for a similar one for Prism, and said Open This First's 
   - Prism: look around with the made-up companies, load your own file, read a row; the A-list, on sale (with
     holding up or slipping), the entry ceiling, what a price is counting on (added 2026-11-28), the put desk,
     selling puts for the premium (the premium desk, added 2026-12-01; its tile on trading and the price range,
-    2026-12-02), the five questions, the nine named lists, moonshots,
+    2026-12-02), the five questions, the nine named lists, moonshots (rewritten 2026-12-05: five ways in, the
+    box "Is it a moonshot?" and what a double would take),
     whether the management is any good, what its filings say, how to dig further with an AI chat (added
     2026-11-28), why a company isn't listed; then "A company's page,
     line by line" (what each of the six tests asks, the lines of "Is the price low?" and "Is the business
@@ -189,7 +190,8 @@ tutorial. He then asked for a similar one for Prism, and said Open This First's 
   `"chat"`, `"price"`, `"prem"`, `"put"`, `"signs"`, `"run"`, `"owners"` and `"stand"` are its boxes "Take it to a
   chat", "What is the price counting on?", "Is it one for the premium desk?", "A put on it: the sums", "Is the
   business winning?", "How well is it run?", "How does it treat its owners?" and, when research is loaded, "Where
-  does it stand?"; `"trade"` is the tile "Trading and price range" of a premium-desk company;
+  does it stand?"; `"trade"` is the tile "Trading and price range" of a premium-desk company, and `"moon"` the
+  box "Is it a moonshot?";
   `"box":"self"` outlines the part itself and not the panel around it). Any may be left out. On a tap the guide
   writes this as a note in `localStorage` key `ftol-show`, with the tool's name. The tool reads its own note once
   as it loads (`ftolShow`, while it is under a minute old), sets its view, and calls `ftolSpot`, which opens any
@@ -222,7 +224,7 @@ tutorial. He then asked for a similar one for Prism, and said Open This First's 
   - Prism's came to 20 US Letter pages (sent 2026-11-24), and to more once it had the two lessons on the price box
     (sent again 2026-11-28), the lessons on the chat and on the premium desk (2026-12-01) and the steps on the
     tile "Trading and price range" (2026-12-02: 28 lessons, 28 pages; again on 2026-12-03 with the mark for the
-    day). Runway's came to 17 once it had its
+    day; and on 2026-12-05 with the moonshot lesson rewritten: 29 pages). Runway's came to 17 once it had its
     line-by-line part (sent 2026-11-25).
   - Offered and not built: a two-page cheat sheet for Runway, like Prism's.
   - The PDF is never committed. **He keeps the copy he was sent: after a change to the guide that matters to a
@@ -239,7 +241,7 @@ format as the other tools; no AI, no live data.
 
 - **Never commit screener data or results from the owner's data.** The download is licensed to the owner. The
   built-in example is generated in the page (`exampleData`): invented companies whose symbols end in `.X`.
-  `tests/check-prism.js` (736 checks) also uses invented companies. `.gitignore` blocks `*.csv`, `*.xlsx`, `*.tsv`.
+  `tests/check-prism.js` (815 checks) also uses invented companies. `.gitignore` blocks `*.csv`, `*.xlsx`, `*.tsv`.
 - **It lists companies to research. It never recommends.** Keep that wording, and keep "not advice" in view.
 - `<script id="engine">` is pure (no page references; the test asserts it). Main pieces: `FIELDS` (columns and
   header spellings), `mapTable`, `run` (lanes, share classes, sector percentiles, the five questions, blocks, data
@@ -250,7 +252,7 @@ format as the other tools; no AI, no live data.
   sentence, and a "Show" menu. The page opens on "A-list on sale" (the owner asked for this on 2026-11-20); a file
   without the A-list columns falls back to the five-question list. The menu groups are: businesses worth owning
   (A-list on sale, put desk, the whole A-list), cheap and out of favor (yes to all five, near misses), long shots
-  (moonshots, the premium desk), and the nine named lists. Rows say what was found in words, differently for each view (`found`);
+  (moonshots, the premium desk), the five ways onto the moonshot list, and the nine named lists. Rows say what was found in words, differently for each view (`found`);
   the Q/V/S/P/T letters and ranks appear only in a row's detail. "Order" sits beside "Show" (the owner asked how
   to sort by the entry ceiling on 2026-11-20; it had been hidden), and the two share one row even on a phone.
   Company size, find, the question toggles and the tally sit in the collapsed "More options", whose summary line
@@ -308,7 +310,7 @@ format as the other tools; no AI, no live data.
   holding up, 10 with one weak spot and 6 slipping, and the cheapest-looking name showed all four signs.
 - **One worry, many names (`crowd`).** When one sector holds `crowd_share` of the on-sale list, the put desk or
   the moonshots, a line under the opening sentence says so and names the biggest industries: several companies
-  marked down by the same worry are one bet.
+  marked down by the same worry are one bet. On a moonshot list the line is kept to a few words, for the phone.
 - **What changed (`changes`, `drawDigest`).** A collapsed line above the list. After a second file it says who
   joined and left the main lists and why (`whyGone`), and it flags the companies the reader follows (a Watch, Act
   or Own verdict): review due, earnings within `alert_earn` days, a sharp weekly fall, leaving the A-list, starting
@@ -318,13 +320,97 @@ format as the other tools; no AI, no live data.
   weekly fall, the average daily range, the entry ceiling with the price, and days to the next earnings (marked
   inside `put_earn` days). The file has no option prices, and Prism never suggests a strike.
 - **Rising or falling (`r.trend`).** Falling is below the 50-day average and down over a month; rising is above it.
-- **Moonshots (`moonOf`).** Small, fast-growing, able to pay their own way: size, sales, growth, gross margin, net
-  cash, years of cash at today's spending, dilution, and growth plus cash margin. Cyclical industries are left
-  out. Always carry the line that most such companies disappoint.
+- **Moonshots (`moonRead`, `doubleRead`; `MW`, `moonBox`, `doubleHTML`; the `k_`, `w_` and `y_` notes).** A share
+  that could multiply. Until 2026-12-05 this was one strict test (fast growth, a wide gross margin, cash for three
+  years). That day the owner brought an 18-page handbook, made in a chat with another AI, and said: "Dissect it,
+  Digest it, Improve it. And incorporate into prism." The handbook is a research plan for a small pot of money he
+  is prepared to lose, kept apart from everything else and never topped up: seven screens named A to G, two
+  checklists that need a reader, the sums of a double, the arithmetic of stakes, a call option's payoff, a paper
+  portfolio, and a plan to test it all. **Its amounts, its accounts and the companies it names are his own. They
+  are not written here, and must not be written anywhere in the repository.**
+  - **What it got right**, and Prism keeps: the pot is fenced off and never refilled; nothing is called proven;
+    a count of flags is not merit; the questions to settle before a company earns a place; "a position doubling
+    is not an account doubling".
+  - **What was wrong with it, each point found on his file** (counts only):
+    1. Seven screens gave about 230 leads, three quarters of them by one screen alone, and two pairs of screens
+       said nearly the same thing. With no way to choose among them, its "top fifteen" was ordered by the date of
+       the next results.
+    2. "Results due within 90 days" was a test in two screens. It passes or fails by the day of the download:
+       two weeks after a results season it cut one screen from 90 companies to 13. A date is not a reason.
+    3. "Operating profit up a quarter in the latest quarter" was passed by four companies in ten.
+    4. Each screen had its own rule for cash and for new shares.
+    5. Its standard hurdle for a double used the same growth and the same new shares for every company, so it
+       said nothing about any one of them.
+    6. Growth figures in the thousands of percent (next to no sales a year before) came through.
+    7. The goal of fifteen doublings. Its own trial runs say what stakes do, and the arithmetic agrees: under the
+       payoffs it assumes, which are kind, the stake that grows a pot fastest is about a ninth of it, and that
+       doubles the typical pot about once in thirteen years. Larger stakes shrink the typical pot. He was told so
+       plainly, with the figures.
+  - **What Prism does now.** Four tests every company must pass, because a share cannot multiply if the company
+    does not last: a size Prism scores, with no data warning; enough trading; more cash than debt or spare cash
+    coming in, and `ms_runway` years of cash if it spends more than it takes in; a share count growing no faster
+    than `ms_dil`. And sales of `ms_rev`, since growth on less is noise. Then **five ways in**, each a different
+    reason a share might multiply and each a list of its own under Show ("Moonshots, one way in at a time"), with
+    "Moonshots" the five together:
+    - **Growing fast** (`grow`; the handbook's A): sales up `ms_grow_q` in the latest quarter and `ms_grow_n`
+      expected next year, on a gross margin of `ms_gm`.
+    - **Turning the corner** (`turn`; its C and D): that gross margin, an operating margin between `ms_thin_lo`
+      and `ms_thin_hi`, and one sign: operating profit up `ms_profit` in the quarter *and* over the year; gross
+      profit growing `ms_gap` faster than sales; or a first profitable year. (The file gives no growth figure
+      when the year before was a loss, so the screens missed the very companies that had just turned.)
+    - **Fallen by half, still growing** (`fall`; its B and F): `ms_fall` under the high, with sales up
+      `ms_fall_g`, or spare cash coming in and `ms_fall_n` expected.
+    - **Running** (`run`; its E): up `ms_run_1` in a month and `ms_run_3` in three, with sales up `ms_grow_q`.
+    - **Funded long shots** (`bet`; its G): losing money and spending more than they take in, with more cash than
+      debt, `ms_runway` years of cash, a share count growing no faster than `ms_dil_bet`, and a big move. They
+      need no sales. The loss is asked for: without it, profitable companies whose spare cash dipped for a year
+      came in.
+    A growth figure above `ms_grow_cap` counts in no way. The month's and the three months' moves are the returns
+    the premium desk already reads, not the "Change" columns of the trading tile, which `tradeRead` alone reads.
+  - On his file (counts only): 251 moonshots among about 2,600 scored companies, 87, 87, 65, 5 and 48 by way, nine in
+    ten of them by one way only. All twelve of the old list are among them. About a tenth of the handbook's leads
+    are under the smallest size Prism scores (`size_min`, his to change under Settings).
+  - **The box "Is it a moonshot?"** in a company's detail: first among the folds, above the A-list tile, and open
+    while a moonshot list is on show. "Can it last?" lists the tests with the company's figures. "Five ways in"
+    lists the ways, with the first thing to check and what would make it wrong for each way the company is on.
+    **"What would a double take?"** is a table for a share that doubles, triples, goes up fivefold and tenfold,
+    over 1, 2, 3, 5 or 10 years (`S.ui.dbl`; three to begin with; `moonPatch` redraws only the box). Three
+    columns: the sales growth that would do it alone; what each dollar of sales must fetch if sales grow at the
+    company's own pace (the lower of the past year's growth and next year's forecast, never over `ms_pace_cap`);
+    and the share of sales it must keep as profit for the new price to be `ms_pe` times profit. New shares count
+    at the past year's rate. One more line says where the share would stand if the market paid half as much for
+    its sales. On his file the company's own pace covers a double in three years for 27 of the 251.
+  - **How the year went** (`RES.year`): the opening sentence of every moonshot list counts the shares in the
+    file that doubled over the past year and those that lost half (on his file, one for every seven), and the
+    box says it again. A file holds only companies still listed, and the note says so.
+  - **The brief for a chat** gives a long shot a section of its own and seven questions in place of the usual
+    four: what the company is for, what protects it (with its three closest listed rivals), what could transform
+    it (dated evidence; orders apart from sales, grants apart from sales, bought growth apart from its own), what
+    a double and a fivefold need, what could move the price, whether it can last, and whether it is still the
+    same business. These are the handbook's six things to settle and its two checklists. A file cannot answer
+    them.
+  - **The scorecard** carries each way as a list, and counts for every list how many companies have **doubled**
+    since they joined and how many have **lost half**. That is the handbook's test, kept simple.
+  - Rules: a note for every line; no score (coming in three ways is not better than coming in one, and the guide
+    says so); no odds, no target, no advice; the sums say what would have to be true; "Most companies like these
+    disappoint" on every list and in the guide; the reading feeds no other list (a check asserts it). Cyclical
+    companies are no longer left out: they carry their tag. `RULES_V` went to 3, and the moonshot lists are now
+    compared between two files only when both were read under the same rules. The opening sentences are short
+    for a reason: the first company must stay on a phone's first screen.
+  - The example: every third made-up young company is made to run, so that each way has something to show.
+  - **Left out, and he was told why**: the letters; a ranking into a top fifteen (Prism never adds its answers
+    up, and his Watch verdicts are his queue); the archive of daily files and its database; the 18-tab workbook;
+    the paper portfolio and the rule for taking money out; the account and tax matters; the old cases of winners
+    and losers; matched controls.
+  - Offered and not built: the sums of a bought call (what it costs, where it breaks even, what the share must
+    reach for the call to double); a case of his own, typed in (sales, margin and multiple, as the handbook does
+    for two companies); a stake calculator; a smaller `size_min` for the moonshot lists alone.
 - **Scorecard (`cardStep`, `cardStats`, `S.card`).** With each newer file it records who joined each list and at
   what price, and chains an index of the typical large company (the median price change between files). Later it
   shows each list's median change since joining against that index over the same days. Price only; a company that
-  left the file or split its shares is dropped. It says plainly when the history is under three months. This is
+  left the file or split its shares is dropped. Since 2026-12-05 it also counts, for each list, how many companies
+  have doubled since joining and how many have lost half (`up2`, `half`), and carries the five ways onto the
+  moonshot list. It says plainly when the history is under three months. This is
   the only test any Prism threshold has had: never describe a list as proven.
 - **Dividends (`dividendOf`, `dividendLine`).** The owner asked on 2026-11-24 whether showing dividends would help.
   A trial on his file said: not as a column or a test, but in two places, and he approved those two.
@@ -635,7 +721,8 @@ format as the other tools; no AI, no live data.
   stream (ten so far), so every earlier figure stays as it was. In the ninth, the made-up changes in the price
   are kept inside the year's low and high, so that no stretch begins outside its own year; for some made-up
   companies they therefore differ from the made-up returns. It includes a few young fast growers so the
-  moonshot list has something to show, and a made-up record of five earlier reports for every company
+  moonshot list has something to show (every third of them is made to run, so that each of the five ways has a
+  company), and a made-up record of five earlier reports for every company
   (`DATA.track`, built by running the real `trackStep` on made-up earlier figures), so the signs have a history to
   show. Adding an operating margin moved one company off one named list; the main lists did not change.
 - **The guide** (`prism/guide/index.html`, asked for on 2026-11-20) has a lesson for each list and each thing the
@@ -653,7 +740,7 @@ format as the other tools; no AI, no live data.
   - The PDF is never committed (`*.pdf` is ignored): send it to him as a file. It is not part of the checks or of
     the workflow, so nothing fails when the page moves on.
   - **He keeps the copy he was sent. When a name, a list, an order or the way research is asked for changes,
-    build it again and send him the new one.**
+    build it again and send him the new one.** (Last sent 2026-12-05, when the moonshot list became five ways in.)
   - Keep it to two pages: when a line goes in, another comes out. The guide teaches; the sheet only reminds.
 - Not built yet (ask the owner): scoring property companies (the figure they are judged on, funds from
   operations, is an empty column in the download), asking banks the five questions, ten-year divergence, adjusting for
@@ -752,7 +839,8 @@ format as the other tools; no AI, no live data.
     nothing anywhere, he carries the text over himself; the note says that nothing checks what a chat says. It is
     one company at a time and stays that way: the provider's terms allow snippets, not the file.
   - Typing a price of his own brings the brief up to date as well (`pricePatch`).
-  - On his file a brief runs from about 2,000 to 6,000 characters, with four to ten questions.
+  - On his file a brief runs from about 2,000 to 6,800 characters, with four to eleven questions (a long shot has
+    seven of its own, see Moonshots).
   - **Two cautions a year's figures hide (`taxcredit`, `qdown`).** His chat with another AI caught both, his file
     shows both, and Prism showed neither. "Profit lifted by a tax credit" (tag "Tax credit"): a tax rate below zero
     in a year of profit, so the P/E flatters the company; 81 large scored companies on his file, one on the A-list.

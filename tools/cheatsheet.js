@@ -95,7 +95,7 @@ const show =
   opt('Near misses: one question short', 'One short of that.') +
   '</div>' + grp('Long shots') +
   '<div class="main">' +
-  opt('Moonshots', 'Small companies growing fast, able to pay their own way. Most disappoint.') +
+  opt('Moonshots', 'Shares that could multiply, found five ways. Most disappoint.') +
   opt('Premium desk', 'Puts for the premium. A range can break.') +
   '</div>' + grp('Nine named lists', 'particular situations') +
   '<div class="nine">' + Object.keys(LI).map(id => opt(LI[id][0], LIST_SAYS[id])).join('') + '</div>' +
@@ -106,7 +106,7 @@ const bestFit =
   '<dt>A-list on sale</dt><dd>Holding up first, then the most signs of a low price.</dd>' +
   '<dt>Put desk</dt><dd>The biggest fall this week.</dd>' +
   '<dt>The whole A-list</dt><dd>The largest company.</dd>' +
-  '<dt>Moonshots</dt><dd>Growth plus cash margin, highest first.</dd>' +
+  '<dt>Moonshots</dt><dd>Least asked of the market for a double.</dd>' +
   '<dt>The five questions</dt><dd>Fewest weak spots. Near misses too.</dd>' +
   '<dt>A named list</dt><dd>The measure that list is about.</dd></dl>' +
   '<p class="fine">A bank or an insurer has no sector rank and no entry ceiling. An order that needs one puts it last.</p></div>';
