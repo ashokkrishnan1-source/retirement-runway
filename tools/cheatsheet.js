@@ -117,7 +117,7 @@ const marks =
   '<dt>On sale</dt><dd>Two of three signs. A P/E ' + pc(1 - C.sale_pe) + ' under the company\'s own long-run average. A price that implies growth ' + Math.round(C.sale_gap * 100) +
     ' points under its sales record. A price ' + pc(C.sale_dd) + ' below its 52-week high.</dd>' +
   '<dt>A yes to a question</dt><dd>A rank of ' + C.gate + ' or better out of 100 in its sector. Strength is a plain test of debt and new shares.</dd>' +
-  '</dl><p class="fine">The lists show companies worth ' + money(C.size_main) + ' and up. Every pass mark is under ' + k('Settings') + ', where ' + k('Back to the starting values') + ' undoes your changes.</p>';
+  '</dl><p class="fine">The lists show companies worth ' + money(C.size_main) + ' and up; long shots have sizes of their own. Pass marks: ' + k('Settings') + ', with ' + k('Back to the starting values') + '.</p>';
 const tagRow = (pills, says) => '<div class="tag"><div>' + pills + '</div><span>' + says + '</span></div>';
 const tags =
   tagRow(pill('good', 'Holding up'), 'None of four signs of weakening.') +
