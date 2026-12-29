@@ -516,6 +516,13 @@ format as the other tools; no AI, no live data.
       and none is tested. Two things to look at with his first file: how many quiet growers there are (the
       marks may want tightening), and whether a blank analyst count is as common among small companies as
       supposed.
+    - *The first count on his file (2026-12-29, the same day; counts only).* He loaded a fresh export and
+      reported 22 companies on "Growing quietly". That the list is offered at all shows that his download
+      carries the analyst count and the growth in profit per share under headings Prism reads. Twenty-two is
+      a list to read in one sitting, so the marks were left as they are. Still not known: how many of the 22
+      have a blank analyst count (a row then says nothing about analysts, and those rows come first, with the
+      companies nobody follows). He was asked. If most of them are blank, make the mark stricter (a count
+      must be given) before trusting the list's order.
     - **Left out, and he was told why**: the playbook's scores and weights (Prism never adds its answers up);
       its private names for the searches; its worksheet as a form to fill in (the brief carries the questions,
       and his verdict form the answers); its routes to a company before any news, as lists of their own (a file
