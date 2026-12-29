@@ -1177,6 +1177,16 @@ section). The encrypted copy still includes Open This First's answers.
   "prism-guide.html": "_artifact/prism-guide.html"}` and
   `capabilities: {downloads: true, db: {}, user: {}}`. The two single-tool links above are the earlier homes;
   keep them working until the owner says the collection link has replaced them.
+- **To publish it with the `claude-artifacts` tools** (some sessions have these and no Artifact tool; first done on
+  2026-12-29, the collection's 34th version). `get_artifact` on the link gives the live version. `list_files`
+  gives each served file's sha256: compare with `sha256sum _artifact/*.html`, because the build is repeatable and
+  a page that did not change has the same hash, which also shows that nobody else changed the artifact. Then
+  `publish_files` with `mode: "patch"`, the `slug`, that `base_version`, and **only the files that changed**
+  (`as`: the served name, such as `prism.html`; `path`: the built file in `_artifact/`). The other files and the
+  three capabilities are kept; the result lists the capabilities, so check them. The artifact's `index.html` is
+  the home page inside the few lines of document the Artifact tool wrapped it in. So when `home/index.html`
+  changes, read the live `index.html`, keep everything up to and including `<body>`, put the new home page
+  after it, close with `</body></html>`, and publish that file as `index.html`.
 - **Standalone site:** the home page is at the top, tools at `/retirement-runway/`, `/open-this-first/` and `/prism/`,
   and the guides at `/retirement-runway/guide/` and `/prism/guide/`.
 - The build tells each page where the others are: `window.FTOL_LINKS` (home), `window.FTOL_HOME` (tools and
