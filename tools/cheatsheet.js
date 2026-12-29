@@ -95,7 +95,7 @@ const show =
   opt('Near misses: one question short', 'One short of that.') +
   '</div>' + grp('Long shots') +
   '<div class="main">' +
-  opt('Moonshots', 'Shares that could multiply, found five ways. Most disappoint.') +
+  opt('Moonshots', 'Shares that could multiply, found six ways. Most disappoint.') +
   opt('Premium desk', 'Puts for the premium. A range can break.') +
   '</div>' + grp('Nine named lists', 'particular situations') +
   '<div class="nine">' + Object.keys(LI).map(id => opt(LI[id][0], LIST_SAYS[id])).join('') + '</div>' +
@@ -163,21 +163,22 @@ const row =
   call(6, 'Verdict', 'Your own decision, kept from file to file. Prism never sets one.') +
   '</div>';
 const boxes = [
+  [k('Is it a moonshot?'), 'For a long shot: ' + k('Why it is here') + ', ' + k('Can it last?') + ', ' + k('What would a double take?')],
   [k('Is it an A-class business?'), 'The six tests, with the company\'s own figures. Then ' + k('Is the price low?') + ' and ' + k('Is the business slipping?') + '. ' + k('My A-list') + ' lets you overrule Prism.'],
   [k('What is the price counting on?'), 'What each price is betting on: ' + k('Growth it needs') + ', ' + k('You would earn') + '. Type what you paid, or a strike less its premium, under ' + k('Prices of your own') + '.'],
-  [k('Is the business winning?'), 'Signs that fit its kind of business, each set against a year before: ' + k('Better') + ', ' + k('Worse') + ', ' + k('The same') + ' or ' + k('Too early') + '. ' +
-    k('Read it as') + ' changes the kind of business. ' + k('Your own signs') + ' are figures you type from its report.'],
-  [k('How well is it run?'), 'Six measures beside the typical company of its industry and its nearest rivals: ' + k('Ahead') + ', ' + k('Middle') + ' or ' + k('Behind') + '. Then ' + k('Where a year\'s cash went') + '.'],
-  [k('How does it treat its owners?'), 'What insiders own, the share count, dividends and buybacks, pay in new shares.'],
-  [k('Where does it stand?'), 'Only after its filings were read: what they, and its rivals\', say about it.'],
-  ['<b>The five questions</b>', GK.map(q => k(GQ[q][0])).join(' ') + ' Each gets its own yes or no, with no combined score. Not asked of a bank or an insurer. Then ' + k('Ways in') + ': a first check for each named list.'],
+  [k('Is the business winning?'), 'Signs for its kind of business, against a year before: ' + k('Better') + ', ' + k('Worse') + ', ' + k('The same') + ' or ' + k('Too early') + '. ' +
+    k('Read it as') + ' changes the kind. ' + k('Your own signs') + ': figures you type.'],
+  [k('How well is it run?'), 'Six measures beside its industry and rivals: ' + k('Ahead') + ', ' + k('Middle') + ' or ' + k('Behind') + '. Then ' + k('Where a year\'s cash went') + '.'],
+  [k('How does it treat its owners?'), 'What insiders own, the share count, dividends, buybacks, stock pay.'],
+  [k('Where does it stand?'), 'After a Deeper dive: what its filings say.'],
+  [k('The five questions'), GK.map(q => k(GQ[q][0])).join(' ') + ' Five separate answers, no combined score. Not asked of a bank or an insurer.'],
   [k('Your verdict'), 'Your decision and your notes.']
 ];
 const inside = '<ol class="boxes">' + boxes.map(b => '<li><span class="bh">' + b[0] + '</span> ' + b[1] + '</li>').join('') + '</ol>' +
-  '<p class="fine">Tap an underlined name, or a ' + k('?') + ', for a plain note on that line. The longer lessons: ' + k('Guide: how to use this page') + ', at the top.</p>';
+  '<p class="fine">Tap an underlined name, a ' + k('?') + ' or a tag beside ' + k('Check first') + ' for a plain note. The longer lessons: ' + k('Guide: how to use this page') + ', at the top.</p>';
 const verdicts =
   '<div class="vd">' + VERDICTS.map(v => '<div><span class="pill ' + VERDICT_SAYS[v][0] + '">' + esc(v) + '</span><span>' + VERDICT_SAYS[v][1] + '</span></div>').join('') + '</div>' +
-  '<p class="fine">Watch, Act and Own are followed: Prism flags reviews, results and sharp falls.</p>' +
+  '<p class="fine">Prism follows Watch, Act and Own: reviews, results, sharp falls.</p>' +
   '<div class="box"><div class="boxh">If you sell a put to get in</div><ol class="mini">' +
   '<li>Choose ' + k('Act') + '. Under ' + k('Entry: what you did, or plan to do') + ', write the strike and the expiry.</li>' +
   '<li>Set ' + k('Review by') + ' to the expiry date. It becomes a ' + k('Due') + ' mark.</li>' +
@@ -189,7 +190,7 @@ const further = '<dl class="pairs wide">' +
   '<dt>' + k('Look up any stock') + '</dt><dd>Why a company is not on a list.</dd>' +
   '<dt>' + k('Scorecard: how the lists have done') + '</dt><dd>Each list against the typical large company. Price only.</dd></dl>';
 const research =
-  '<p class="fine"><b>Quick, nothing more to pay:</b> ' + k('Take it to a chat') + ', at the top of a company. ' + k('Copy the brief') + ' into ChatGPT or Claude. Unchecked: ask it for sources.</p>' +
+  '<p class="fine"><b>Quick, no extra cost:</b> ' + k('Take it to a chat') + ', at the top of a company. ' + k('Copy the brief') + ' into ChatGPT or Claude. It asks why the company needs to exist, and the case for and against. Unchecked: ask for sources.</p>' +
   '<ol class="mini">' +
   '<li><b>Checked, and kept in Prism:</b> press ' + k('Deeper dive') + ' to queue it.</li>' +
   '<li>In a Claude Code session for these tools, say "read my queue": about 15 minutes and $0.50 to $1 a company.</li></ol>' +
@@ -202,7 +203,7 @@ const page2 =
   '<section class="page"><header class="top two"><div><h1>Prism cheat sheet</h1></div><div class="right"><b>Page 2 of 2 · One company</b><br>As of ' + asOf + '</div></header>' +
   '<div class="sec"><h2>Reading a row</h2>' + row + '</div>' +
   '<div class="cols"><div class="col">' +
-  '<div class="sec"><h2>Inside a company <small>Tap a row. The boxes come in this order.</small></h2>' + inside + '</div>' +
+  '<div class="sec"><h2>Inside a company <small>The list\'s own box is open. Tap any other line.</small></h2>' + inside + '</div>' +
   '<div class="sec"><h2>Saving</h2>' + saving + '</div>' +
   '</div><div class="col">' +
   '<div class="sec"><h2>Verdicts <small>Yours. Prism never sets one.</small></h2>' + verdicts + '</div>' +

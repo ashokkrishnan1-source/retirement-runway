@@ -137,6 +137,8 @@ details>summary{cursor:pointer;font:600 13px var(--body);letter-spacing:.06em;te
 details.fold>summary{font:600 14px var(--display);letter-spacing:0;text-transform:none;color:var(--fg)}
 details.fold>summary [data-sp]{margin-left:6px}details.fold>summary .pill{vertical-align:1px}
 details.fold>summary .hlp{vertical-align:2px}
+details.fold>summary .gist{margin-left:6px;font:400 13px var(--body);color:var(--fg2)}
+.fold details.in>:not(summary){margin-top:6px}
 .sgr{display:grid;grid-template-columns:minmax(0,1.6fr) 112px minmax(0,1.4fr) 84px minmax(0,1.4fr);gap:2px 12px;padding:7px 0;border-top:1px solid var(--line);font-size:13px;align-items:start}
 .sgr.h{border-top:0;padding:0 0 4px;font:600 11.5px var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--fg2)}
 .sgr>.n{order:1;min-width:0}.sgr>.now{order:2}.sgr>.cmp{order:3}.sgr>.pl{order:4}.sgr>.rd{order:5}
@@ -391,9 +393,10 @@ var CONTROLS = {
   sale_dd: -0.25,  /* this far below the 52-week high */
   /* Put desk: an A-list company that is on sale or fell this much in a week. Earnings within put_earn days are marked. */
   put_drop: -0.08, put_earn: 45,
-  /* Moonshots: a share that could multiply. Four tests every company must pass, then five ways in (see moonRead).
+  /* Moonshots: a share that could multiply. Four tests every company must pass, then six ways in (see moonRead).
      The marks began as those of a handbook the owner brought; none has been tested. */
   moon_max: 2e10,          /* the largest company looked at */
+  ms_min: 1e8,             /* ... and the smallest: under the smallest Prism scores, because a long shot is often small */
   ms_price: 1, ms_liq: 1e6,        /* a share price of at least this, and this many dollars changing hands on an average day */
   ms_rev: 2.5e7,           /* sales of at least this: on less, a growth figure is noise (not asked of a funded long shot) */
   ms_runway: 2,            /* years of cash at today's spending, for a company that spends more than it takes in */
@@ -404,6 +407,10 @@ var CONTROLS = {
   ms_fall: 0.50, ms_fall_g: 0.20, ms_fall_n: 0.10,   /* fallen by half: this far under the high; sales up this much, or expected to grow this much while spare cash comes in */
   ms_run_1: 0.20, ms_run_3: 0.30,  /* running: the share up this much in a month and in three */
   ms_bet_up: 0.25,         /* a funded long shot: up this much in three months, or ms_fall under its high */
+  /* growing quietly: worth at most this; sales and profit per share up this much over the year; an operating margin
+     that has not narrowed by more than this; this return on capital; debt after cash of at most this many times
+     EBITDA; a share count growing no faster than this; and no more than this many analysts following it */
+  ms_q_max: 5e9, ms_q_grow: 0.10, ms_q_eps: 0.15, ms_q_slip: 0.005, ms_q_roic: 0.15, ms_q_lev: 2, ms_q_dil: 0.02, ms_q_an: 5,
   ms_years: 3, ms_pe: 25,  /* what a double takes: the stretch looked at, and the price of a dollar of profit at its end */
   ms_pace_cap: 0.40,       /* ... and the fastest sales growth a company is taken to keep up over that stretch */
   /* Is the business slipping? Four signs; two or more is "slipping". */
@@ -849,6 +856,27 @@ function strengthOf(r, C, lev) {
   return {fund: fund, dil: dil, cov: cov, ok: (fund === false || dil === false || cov === false) ? false : (fund === null || dil === null) ? null : true};
 }
 
+/* The cautions a company carries: the four data warnings (which put it on hold), then the rest. It is worked out for
+   every company Prism scores, and for one it sets aside only for its size, so that the moonshot lists, which reach
+   below the smallest company scored, can keep out a small company whose figures look wrong. */
+function cautionsOf(r, C) {
+  if (r.fcfy != null && r.fcfy > C.flag_fcf) r.flags.push('fcf_hi');
+  if (r.pe != null && r.pe > 0 && r.pe < C.flag_pe) r.flags.push('pe_lo');
+  if (r.nc_cap != null && r.nc_cap > C.flag_nc) r.flags.push('nc_hi');
+  if (r.sh != null && Math.abs(r.sh) > C.flag_sh) r.flags.push('sh_odd');
+  r.hold = r.flags.length > 0;
+  if (r.fcfy > 0.08 && r.ey > 0 && r.fcfy > 2 * r.ey) r.flags.push('basis');
+  r.peak = r.cyc && ((r.ret1y != null && r.ret1y >= 0.25) || (r.fcfg != null && r.fcfg >= 0.5));
+  if (r.peak) r.flags.push('peak'); else if (r.cyc) r.flags.push('cyc');
+  /* Two things a year's figures hide. A tax rate below zero with a profit means the profit is larger than it was
+     before tax: a tax credit lifted it. And operating profit can fall in the latest quarter while the twelve
+     months as a whole are still up, so that "Is the business slipping?", which reads the year, sees nothing. */
+  if (r.tax != null && r.tax < 0 && r.ni > 0) r.flags.push('taxcredit');
+  if (r.oigq != null && r.oigq <= -C.flag_q && (r.oig == null || r.oig >= -C.slip_profit)) r.flags.push('qdown');
+  if (r.country && !/^(united states|usa|us)$/i.test(r.country)) r.flags.push('foreign');
+  if (r.altman != null && r.altman < 1.8 && r.netcash != null && r.netcash < 0) r.flags.push('altman');
+}
+
 /* Scores every row in place and returns the rows plus what was available. opt: {overrides:{SYM:lane}, exclude:{industry:1},
    excludeCountry:{'country name in small letters':1}} */
 function run(rows, controls, opt) {
@@ -909,22 +937,7 @@ function run(rows, controls, opt) {
     if (r.sh != null && r.sh > C.blk_dil && r.sh <= C.flag_sh) r.blocks.push('dil');
     if (r.revg != null && r.revg < -C.blk_shrink) r.blocks.push('shrink');
     if (r.fcfy != null && r.fcfy < 0) r.blocks.push('burn');
-    /* data warnings */
-    if (r.fcfy != null && r.fcfy > C.flag_fcf) r.flags.push('fcf_hi');
-    if (r.pe != null && r.pe > 0 && r.pe < C.flag_pe) r.flags.push('pe_lo');
-    if (r.nc_cap != null && r.nc_cap > C.flag_nc) r.flags.push('nc_hi');
-    if (r.sh != null && Math.abs(r.sh) > C.flag_sh) r.flags.push('sh_odd');
-    r.hold = r.flags.length > 0;
-    if (r.fcfy > 0.08 && r.ey > 0 && r.fcfy > 2 * r.ey) r.flags.push('basis');
-    r.peak = r.cyc && ((r.ret1y != null && r.ret1y >= 0.25) || (r.fcfg != null && r.fcfg >= 0.5));
-    if (r.peak) r.flags.push('peak'); else if (r.cyc) r.flags.push('cyc');
-    /* Two things a year's figures hide. A tax rate below zero with a profit means the profit is larger than it was
-       before tax: a tax credit lifted it. And operating profit can fall in the latest quarter while the twelve
-       months as a whole are still up, so that "Is the business slipping?", which reads the year, sees nothing. */
-    if (r.tax != null && r.tax < 0 && r.ni > 0) r.flags.push('taxcredit');
-    if (r.oigq != null && r.oigq <= -C.flag_q && (r.oig == null || r.oig >= -C.slip_profit)) r.flags.push('qdown');
-    if (r.country && !/^(united states|usa|us)$/i.test(r.country)) r.flags.push('foreign');
-    if (r.altman != null && r.altman < 1.8 && r.netcash != null && r.netcash < 0) r.flags.push('altman');
+    cautionsOf(r, C);
     /* what the price implies */
     r.impg_f = impliedGrowth(r.fcfy, C); r.impg_e = impliedGrowth(r.ey, C); r.impg_o = impliedGrowth(r.owner, C);
     var gs = [r.impg_f, r.impg_e, r.impg_o].filter(function (x) { return x != null; });
@@ -941,6 +954,9 @@ function run(rows, controls, opt) {
       r.vp = r.fcfy * annuity(gc, C.exp_r, C.exp_gT, C.exp_N);
     }
   });
+  /* A company set aside only for its size is asked none of the five questions, but it can still be a long shot, so it
+     gets its cautions like any other. Nothing else is worked out for it. */
+  rows.forEach(function (r) { if (r.aside === 'micro') cautionsOf(r, C); });
   /* leaders inside each industry */
   var byInd = {};
   ref.forEach(function (r) { if (r.Q != null && r.industry) (byInd[r.industry] = byInd[r.industry] || []).push(r); });
@@ -968,8 +984,10 @@ function run(rows, controls, opt) {
   var has = function (k) { return rows.some(function (r) { return r[k] != null; }); };
   /* which of the newer views this file has the columns for */
   var can = {grade: has('roic5') && has('py') && has('revg5') && has('ocf') && has('ni'), moon: has('gm') && has('rev') && has('revg') && has('fcf') && has('sh'), div: has('dy') || has('div'),
-    /* ways: the file has what every one of the five ways onto the moonshot list reads */
+    /* ways: the file has what the five ways of the handbook read; quiet: what the sixth reads */
     ways: has('revgq') && has('revgn') && has('oigq') && has('oig') && has('gpg') && has('om') && has('dd') && has('ret1m') && has('ret3m') && has('cash'),
+    /* quiet: the file has what the sixth way reads: profit per share over the year, and how many analysts follow a company */
+    quiet: has('epsg') && has('analysts') && has('roic') && has('om') && has('oig'),
     /* signs: the file says which reported period its figures cover, so a record can be kept from one report to the next */
     signs: has('lastrep'),
     /* lender: the file has what a bank or an insurer is graded on. cash: it says where a year's cash went. */
@@ -1052,13 +1070,14 @@ function saleOf(r, C) {
    for a small pot of money he is prepared to lose: seven screens with letters for names, two checklists that need a
    reader, and the sums of a double. This is the part of it a file can do, digested.
    Four tests every company must pass first, because a share cannot multiply if the company does not last:
-     size    a company Prism scores, with no data warning, worth at most moon_max
+     size    worth ms_min to moon_max, with no data warning: a company Prism scores, or one it sets aside only
+             because it is under the smallest size scored (a long shot is often small)
      trade   a share price of at least ms_price, and ms_liq dollars changing hands on an average day
      last    more cash than debt, or spare cash coming in; and, when it spends more than it takes in, cash for
              ms_runway years at today's spending
      shares  a share count growing no faster than ms_dil a year
    and sales of at least ms_rev, without which a growth figure is noise.
-   Then five ways in, each a different reason a share might multiply:
+   Then six ways in, each a different reason a share might multiply:
      grow    growing fast: sales up ms_grow_q in the latest quarter and ms_grow_n expected next year, on a gross
              margin of at least ms_gm. A growth figure above ms_grow_cap counts in no way: sales "up 5,000%" say
              that there were next to none a year before, or that a company was bought.
@@ -1075,6 +1094,13 @@ function saleOf(r, C) {
              long way: up ms_bet_up in three months ('up') or ms_fall under its high ('down'). It needs no sales.
              (The loss is asked for because a profitable company whose spare cash dipped below nothing for a year
              is no long shot.)
+     quiet   growing quietly: worth at most ms_q_max; sales up ms_q_grow and profit per share up ms_q_eps over the
+             year (neither above ms_grow_cap); an operating margin that has not narrowed by more than ms_q_slip
+             against a year before (worked back from the growth in sales and in operating profit, as the signs do);
+             spare cash coming in; a return on capital of ms_q_roic; more cash than debt, or debt after cash of at
+             most ms_q_lev times EBITDA; a share count growing no faster than ms_q_dil; and no more than ms_q_an
+             analysts following it. A company with no analyst count in a file that has the column is followed by
+             none; file.analysts === false says the file has no such column, and then nothing can be said.
    What changed from the handbook, and why:
      - Seven screens became five ways with plain names: two pairs said nearly the same thing.
      - One test of survival for all, where each screen had its own.
@@ -1082,18 +1108,27 @@ function saleOf(r, C) {
        one file it cut a screen from 90 companies to 13.
      - "Operating profit up a quarter in the latest quarter" was passed, alone, by four companies in ten. It now has
        to hold over the year as well, on a margin that is still thin; and a first profitable year counts too.
+   On 2026-12-29 he brought the playbook that replaced the handbook: 22 pages on finding overlooked companies and
+   testing whether their customers could do without them. What a file can do of it was added here:
+     - Its fourth kind of search, a steady, profitable, little-followed company, had no way in. It is 'quiet'.
+     - Its search starts at a smaller company than Prism scores, so the moonshot lists have a floor of their own.
+     - "Search before the share price moves": only 'run' asks for a rise, and it says so.
+   The rest of the playbook is questions for a reader (who pays, what they would use instead, who keeps the profit),
+   which the brief for a chat carries.
    Each test and each way is true, false or null (the file cannot say; never a pass). on: the ways the company comes in
    by, which need the tests as well as the way's own marks. sign: the sign of arriving profit that was found, whether
    or not the margin is thin. Nothing here is a forecast, nothing is added up, and no
    mark has been tested. The month's and the three months' change are the returns the premium desk already reads. */
-var M_WAYS = ['grow', 'turn', 'fall', 'run', 'bet'];
-function moonRead(r, C) {
+var M_WAYS = ['grow', 'turn', 'fall', 'run', 'bet', 'quiet'];
+var Q_MARKS = ['small', 'sales', 'profit', 'margin', 'cash', 'returns', 'debt', 'shares', 'few'];     /* the nine marks of growing quietly */
+function moonRead(r, C, file) {
   var all3 = function (a) { var u = false; for (var i = 0; i < a.length; i++) { if (a[i] === false) return false; if (a[i] == null) u = true; } return u ? null : true; };
   var ge = function (x, m) { return x == null ? null : x >= m; }, le = function (x, m) { return x == null ? null : x <= m; };
   var fast = function (x, m) { return x == null ? null : x >= m && x <= C.ms_grow_cap; };     /* growth of at least m, and not past belief */
   var runway = r.fcf == null ? null : r.fcf >= 0 ? 99 : r.cash != null ? r.cash / -r.fcf : null;
   var funded = r.netcash > 0 || r.fcf > 0 ? true : r.netcash == null || r.fcf == null ? null : false;
-  var t = {size: !!r.scored && !r.hold && r.cap <= C.moon_max,
+  var fits = !!r.scored || r.aside === 'micro';     /* scored, or set aside for its size alone */
+  var t = {size: fits && !r.hold && r.cap >= C.ms_min && r.cap <= C.moon_max,
     trade: r.price == null || r.vol == null ? null : r.price >= C.ms_price && r.price * r.vol >= C.ms_liq,
     last: all3([funded, runway == null ? null : runway >= C.ms_runway]), shares: le(r.sh, C.ms_dil), sales: ge(r.rev, C.ms_rev)};
   var arm = {turn: null, fall: null, bet: null}, gm = ge(r.gm, C.ms_gm);
@@ -1112,9 +1147,16 @@ function moonRead(r, C) {
   var up = ge(r.ret3m, C.ms_bet_up), moved = up === true ? 'up' : deep === true ? 'down' : null;
   var bet = all3([r.fcf == null ? null : r.fcf < 0, r.ni == null ? null : r.ni < 0, r.netcash == null ? null : r.netcash > 0, runway == null ? null : runway >= C.ms_runway, le(r.sh, C.ms_dil_bet), moved ? true : up === false && deep === false ? false : null]);
   if (bet === true) arm.bet = moved;
-  var both = t.size === true && t.trade === true, four = both && t.last === true && t.shares === true && t.sales === true, w = {grow: grow, turn: turn, fall: fall, run: run, bet: bet}, on = [];
+  /* growing quietly. The margin a year before is today's, times the growth in sales over the growth in operating profit. */
+  var omAgo = r.om == null || r.revg == null || r.oig == null || !(1 + r.oig > 0) ? null : r.om * (1 + r.revg) / (1 + r.oig);
+  var lv = r.ndlev != null ? r.ndlev : r.lev, lowDebt = r.netcash != null && r.netcash >= 0 ? true : lv == null ? null : lv >= 0 && lv <= C.ms_q_lev;
+  var few = r.analysts != null ? r.analysts <= C.ms_q_an : (file && file.analysts === false ? null : true);
+  var q = {small: le(r.cap, C.ms_q_max), sales: fast(r.revg, C.ms_q_grow), profit: fast(r.epsg, C.ms_q_eps), margin: omAgo == null ? null : r.om >= omAgo - C.ms_q_slip - 1e-9,
+    cash: r.fcf == null ? null : r.fcf > 0, returns: ge(r.roic, C.ms_q_roic), debt: lowDebt, shares: le(r.sh, C.ms_q_dil), few: few};
+  var quiet = all3(Q_MARKS.map(function (k) { return q[k]; }));
+  var both = t.size === true && t.trade === true, four = both && t.last === true && t.shares === true && t.sales === true, w = {grow: grow, turn: turn, fall: fall, run: run, bet: bet, quiet: quiet}, on = [];
   M_WAYS.forEach(function (k) { if (w[k] === true && (k === 'bet' ? both : four)) on.push(k); });
-  return {t: t, runway: runway, w: w, arm: arm, sign: sign, on: on, event: !!EVENT_IND[r.industry || '']};
+  return {t: t, runway: runway, w: w, arm: arm, sign: sign, on: on, q: q, omAgo: omAgo, event: !!EVENT_IND[r.industry || '']};
 }
 /* What a double would take. A share doubles when the whole company comes to be worth twice as much, and more than
    twice if it sells new shares on the way. A company is worth its sales times what the market pays for each dollar
@@ -1135,6 +1177,12 @@ function moonRead(r, C) {
      covered  whether its own pace is enough for a double, with nothing more asked of the market
      half     where the share would stand, as a multiple of today's price, if the market came to pay half as much
               for each dollar of sales while sales grew at the company's own pace
+     more     the same double if the company ended the stretch with half as many shares again (by: 0.5), which is
+              what a company short of cash can come to: what it would have to be worth (three times today's), and
+              the sales growth that would do it alone. The playbook asks for every sum to be repeated with more
+              shares. Null where the past year's rate already adds that many.
+     Each row also carries profit: what the company would have to earn in a year for its new worth to be ms_pe
+     times that profit, which is the playbook's own sum (worth, over the multiple, gives the profit needed).
    No figure here is a forecast or a target: each says what would have to be true. Sales under ms_rev are too small
    to hang a sum on (noSales); the new shares still count. */
 function doubleRead(r, C, years) {
@@ -1146,10 +1194,22 @@ function doubleRead(r, C, years) {
   var pace = out.noSales || !a.length ? null : Math.max(-0.5, Math.min(C.ms_pace_cap, Math.min.apply(null, a))), gN = pace == null ? null : Math.pow(1 + pace, N), ps = out.noSales ? null : r.cap / r.rev;
   out.ps = ps; out.pace = pace; out.keeps = out.noSales || r.ni == null ? null : r.ni / r.rev;
   [2, 3, 5, 10].forEach(function (k) { var x = gN == null ? null : k * dN / gN;
-    out.rows.push({k: k, worth: k * r.cap * dN, grow: ps == null ? null : Math.pow(k, 1 / N) * (1 + d) - 1, ps: x == null ? null : ps * x, psx: x, keep: x == null ? null : ps * x / C.ms_pe}); });
+    out.rows.push({k: k, worth: k * r.cap * dN, profit: k * r.cap * dN / C.ms_pe, grow: ps == null ? null : Math.pow(k, 1 / N) * (1 + d) - 1, ps: x == null ? null : ps * x, psx: x, keep: x == null ? null : ps * x / C.ms_pe}); });
   out.covered = pace == null ? null : pace >= out.rows[0].grow;
   out.half = gN == null ? null : 0.5 * gN / dN;
+  out.more = dN >= 1.5 ? null : {by: 0.5, worth: 3 * r.cap, grow: ps == null ? null : Math.pow(3, 1 / N) - 1};
   return out;
+}
+/* How a company that spends more than it takes in would stand if things went worse, which the playbook asks before
+   anything else about a long shot. burn: what it spends beyond its income in a year. y1: the years its cash lasts at
+   that rate (the same sum as the test "cash to last"); y15 and y2: at one and a half times and at twice the
+   spending. need: ms_runway more years of today's spending. add: what raising that much would add to the share
+   count at today's price; addLow: at a quarter under it, since new shares are seldom sold at the full price.
+   Null for a company that earns its own cash, and where the file cannot say. */
+function stressRead(r, C) {
+  if (r.fcf == null || !(r.fcf < 0) || r.cash == null) return null;
+  var burn = -r.fcf, need = C.ms_runway * burn, cap = r.cap > 0 ? r.cap : null;
+  return {burn: burn, y1: r.cash / burn, y15: r.cash / (1.5 * burn), y2: r.cash / (2 * burn), need: need, add: cap ? need / cap : null, addLow: cap ? need / (0.75 * cap) : null};
 }
 /* ---------- the premium desk ----------
    On 2026-12-01 the owner brought a playbook, made in a chat with another AI, for a trade that has worked for him: a
@@ -1736,6 +1796,8 @@ function changes(prev, cur) {
    opt.ranges: the reader's own range for a company, {symbol: [floor, top]}, for the premium desk. */
 function judge(rows, C, opt) {
   var pins = opt.pins || {};
+  /* whether the file counts analysts at all: where it does, a company with no count is followed by none */
+  var file = {analysts: rows.some(function (r) { return r.analysts != null; })};
   rows.forEach(function (r) {
     r.a = null; r.grade = null; r.sale = null; r.onSale = false; r.earnIn = null;
     r.trend = r.ma50 == null || r.ret1m == null ? null : (r.ma50 < 0 && r.ret1m < 0 ? 'down' : (r.ma50 > 0 ? 'up' : 'flat'));
@@ -1751,7 +1813,7 @@ function judge(rows, C, opt) {
     r.alist = r.primary !== false && r.price > 0 && (pin === 'in' || (pin !== 'out' && (r.grade === 'A' || (!!opt.tierB && r.grade === 'B'))));
     if (r.alist || r.scored) { r.sale = saleOf(r, C); r.onSale = r.sale.n >= 2; }
     r.put = r.alist && (r.onSale || (r.ret1w != null && r.ret1w <= C.put_drop)) && !(r.opt && /^n/i.test(r.opt));
-    r.ms = moonRead(r, C); r.runway = r.ms.runway; r.moon = r.ms.on.length > 0;
+    r.ms = moonRead(r, C, file); r.runway = r.ms.runway; r.moon = r.ms.on.length > 0;
     /* the premium desk: its ten tests, what the file says of the price's drift, and whether it is at the low end
        now (against the reader's own range for the company, when one was typed) */
     r.prem = premOf(r, C); r.trend6 = trendRead(r, C); r.entry = entryRead(r, C, opt.ranges ? opt.ranges[r.sym] : null);
@@ -1812,7 +1874,7 @@ function cardStats(card, rows) {
 function memberships(rows, need) {
   /* slip and under are not lists to read: they let the next file say what changed for a company the reader follows */
   var out = {all: [], A: [], sale: [], put: [], moon: [], prem: [], slip: [], under: [], ready: [], broke: []}; LISTS.forEach(function (id) { out[id] = []; });
-  M_WAYS.forEach(function (k) { out['m_' + k] = []; });     /* the five ways onto the moonshot list, each a list of its own */
+  M_WAYS.forEach(function (k) { out['m_' + k] = []; });     /* the six ways onto the moonshot list, each a list of its own */
   rows.forEach(function (r) {
     /* ready and broke, like slip and under, are for the next file to compare: a company on the premium desk whose
        price is at the low end, and one whose price is under the reader's own floor */
@@ -1865,15 +1927,17 @@ const LI = {
   repair: ['Cash improving, returns still low', 'A weak business whose free cash flow is rising fast. A possible early repair, not proof of one.', 'List the milestones management promised and check which were met.', 'The cash came from cutting investment or squeezing suppliers, not from running better.', 'D06 · E, F, J'],
   cycle: ['Cycle survivors', 'A cyclical company that has fallen hard but has little debt and still earns cash.', 'Value it on mid-cycle earnings, then test two more bad years.', 'Demand has changed for good, or debt falls due before the cycle turns.', 'D09 · G']
 };
-/* The five ways onto the moonshot list (see moonRead in the engine). For each: its name in the Show menu, the tag a
+/* The six ways onto the moonshot list (see moonRead in the engine). For each: its name in the Show menu, the tag a
    row carries, the first thing to check, and what would make it wrong. No letters and no codes: the handbook these
-   came from called its screens A to G. */
+   came from called its screens A to G. The playbook that replaced it (2026-12-29) says, for each kind of search,
+   what could disprove the case, and that is what "wrong if" now holds. */
 const MW = {
-  grow: ['Growing fast', 'Growing fast', 'Is the growth the company\'s own? Take out anything it bought, and see whether a few customers account for most of it.', 'Growth is slowing with each quarter, or it rests on one customer, one contract or one purchase.'],
+  grow: ['Growing fast', 'Growing fast', 'Is the growth the company\'s own? Take out anything it bought, and see whether a few customers account for most of it.', 'The growth came from a company it bought, from one large order, from goods piling up at its dealers, or from sales it passes on at almost no profit. Or it is slowing with each quarter.'],
   turn: ['Turning the corner', 'Turning the corner', 'Why did the margin widen: more sales over the same costs, or a saving that cannot be repeated?', 'The better figures were a one-off: a cost pushed into next year, or a price rise that does not hold.'],
-  fall: ['Fallen by half, still growing', 'Fallen by half', 'Why did it fall? Read the results and the outlook that came just before the drop.', 'The fall saw something the past year\'s figures do not show yet: orders drying up, a customer lost, cash running short.'],
+  fall: ['Fallen by half, still growing', 'Fallen by half', 'Why did it fall? Read the results and the outlook that came just before the drop. Is the trouble passing, and is a fix in sight?', 'The old high rested on profits that will not come back. Or the fall saw what the past year\'s figures do not show yet: orders drying up, a customer lost, cash running short. Or new debt and new shares will eat the recovery.'],
   run: ['Running', 'Running', 'What is the news behind the rise, and how much of it is in the price already?', 'Nothing in the results explains the rise: it is a crowd, and a crowd leaves as fast as it came.'],
-  bet: ['Funded long shots', 'Funded long shot', 'What is the cash being spent on, what would prove the company right, and when is that due?', 'The proof slips, the cash runs down, and new shares are sold at a low price to keep going.']
+  bet: ['Funded long shots', 'Funded long shot', 'What is the cash being spent on, what would prove the company right, and when is that due? Has anyone outside the company confirmed that it works?', 'The proof slips, or a rival finds a way round it. Or the cash runs down and new shares are sold low, again and again, until little of any success is left for each share.'],
+  quiet: ['Growing quietly', 'Growing quietly', 'Has it grown like this for years, and on its own sales? Read back three or four of its annual reports.', 'The good year was a rebound in a trade that goes up and down, or came from companies it bought. Or the spare cash came once, from running down its stock or putting off its bills.']
 };
 const isMoon = v => v === 'moon' || (typeof v === 'string' && v.slice(0, 2) === 'm_' && !!MW[v.slice(2)]);
 const LISTSORT = {qos: r => Math.min(r.Q, r.V), decl: r => -r.impg, gwr: r => r.gap, cash: r => r.nc_cap, cannibal: r => -r.sh, fallen: r => r.Q, leader: r => r.indPrice, repair: r => r.fcfg, cycle: r => -r.ret1y};
@@ -1887,6 +1951,7 @@ Object.assign(LISTSORT, {sale: r => (r.slipping === 'steady' ? 20 : r.slipping =
   m_fall: r => -r.dd, m_run: r => r.ret3m, m_bet: r => r.runway,
   prem: r => ({sideways: 30, climbing: 10, sliding: 0}[r.trend6.word] === undefined ? 20 : {sideways: 30, climbing: 10, sliding: 0}[r.trend6.word]) + (r.entry.broke ? -5 : 0) + 1 - Math.min(1, Math.max(0, r.entry.pos == null ? 0.5 : r.entry.pos))});
 LISTSORT.m_grow = LISTSORT.m_turn = LISTSORT.moon;     /* the two ways that rest on growth are read in the same order as the whole list */
+LISTSORT.m_quiet = r => -(r.analysts || 0) * 10 + Math.min(9.9, (r.roic || 0) * 10);     /* growing quietly: the least followed first, then the highest return on capital */
 const SORTS = {
   auto: ['Best fit first', null], weak: ['Fewest weak spots', r => r.weak], V: ['Lowest expectations', r => r.V], Q: ['Best business', r => r.Q],
   P: ['Fastest per-share progress', r => r.P], T: ['Most out of favor', r => r.T], cap: ['Largest company', r => r.cap],
@@ -1932,7 +1997,7 @@ const CTL = [['gate', 'Sector rank needed for a yes (0 to 100)', 1], ['q_roic', 
   ['flag_fcf', 'Cash yield that triggers a data warning, %', 100], ['exp_r', 'Return used for what the price implies, %', 100], ['exp_hurdle', 'Return required at the entry ceiling, %', 100],
   ['size_main', 'A large company starts at, $ billion', 1e-9], ['size_min', 'Smallest company scored, $ million', 1e-6],
   ['a_roic5', 'A-list: lowest five-year return on capital, %', 100], ['a_years', 'A-list: profitable years in a row', 1], ['a_grow', 'A-list: lowest sales growth a year, %', 100],
-  ['sale_pe', 'On sale: P/E at most this share of its own average, %', 100], ['put_drop', 'Put desk: weekly change that puts a company on it, %', 100], ['ms_grow_q', 'Moonshots, growing fast: lowest sales growth in the latest quarter, %', 100], ['ms_runway', 'Moonshots: years of cash needed', 1],
+  ['sale_pe', 'On sale: P/E at most this share of its own average, %', 100], ['put_drop', 'Put desk: weekly change that puts a company on it, %', 100], ['ms_grow_q', 'Moonshots, growing fast: lowest sales growth in the latest quarter, %', 100], ['ms_runway', 'Moonshots: years of cash needed', 1], ['ms_min', 'Moonshots: smallest company, $ million', 1e-6],
   ['pd_pmin', 'Premium desk: lowest share price, $', 1], ['pd_pmax', 'Premium desk: highest share price, $', 1], ['pd_beta', 'Premium desk: lowest beta', 1], ['pd_runway', 'Premium desk: years of cash needed', 1]];
 
 /* ---------- state ---------- */
@@ -1960,6 +2025,9 @@ const briefOf = r => (RESEARCH && RESEARCH.briefs && RESEARCH.briefs[r.sym]) || 
    graded). The lists of two files are compared only when both were made under the same rules, so that a rule change
    is not reported as companies joining. */
 const RULES_V = 3;     /* 3: the moonshot list is now five ways in (2026-12-05) */
+/* The same for the moonshot lists alone, so that a change to them does not stop the A-list of two files from being
+   compared. A file read before this existed has none, and counts as read under other rules. */
+const MOON_V = 2;      /* 2: six ways in, and a size floor of their own (2026-12-29) */
 let OLDER = false;     /* the file on show was stored in this browser before Prism could read some of today's columns */
 function load() { try { const o = JSON.parse(localStorage.getItem(STORE)); if (o && o.ui) { S = Object.assign(blank(), o); S.ui = Object.assign(blank().ui, o.ui);
   /* a browser that last saved before the A-list existed opens on it once; after that the reader's own choice is kept */
@@ -2021,7 +2089,8 @@ function exampleData() {
     'ROA', 'Equity', 'Assets', 'CapEx', 'Investing CF', 'Debt Growth (YoY)', 'Goodwill', '10K Date', 'Shares Insiders', 'Buyback Yield', 'SBC',
     '52W High', '52W High Date', '52W Low', '52W Low Date', '50 MA', '200 MA', 'Rev Gr. This Y', 'EPS Gr. This Y', 'EPS Gr. Next Y', 'Tax Rate', 'OpInc Growth (Q)',
     'Beta (5Y)', 'Beta (2Y)', 'Beta (1Y)', 'Current Ratio', 'Debt / Equity', 'RSI', 'Return 3M', 'Return 6M',
-    'Volume', 'Rel. Volume', 'Low', 'High', '20 MA', 'Change 1W', 'Change 1M', 'Change 3M', 'Change 6M', 'Change 1Y', 'Prev. Close', 'Open', '% Change'];
+    'Volume', 'Rel. Volume', 'Low', 'High', '20 MA', 'Change 1W', 'Change 1M', 'Change 3M', 'Change 6M', 'Change 1Y', 'Prev. Close', 'Open', '% Change',
+    'Analysts', 'EPS Growth'];
   /* a second stream of made-up numbers for the newer columns, so the first twenty stay as they were */
   let a2 = 20261120; const rnd2 = () => { a2 |= 0; a2 = a2 + 0x6D2B79F5 | 0; let t = Math.imul(a2 ^ a2 >>> 15, 1 | a2); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const n2 = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd2(); return (u - 3) / 0.7071; };
@@ -2054,6 +2123,9 @@ function exampleData() {
   /* a tenth stream, for the day itself: where it opened and where it had closed the day before */
   let a10 = 20261203; const rnd10 = () => { a10 |= 0; a10 = a10 + 0x6D2B79F5 | 0; let t = Math.imul(a10 ^ a10 >>> 15, 1 | a10); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const n10 = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd10(); return (u - 3) / 0.7071; };
+  /* an eleventh stream, for how many analysts follow a company and how its profit per share grew */
+  let a11 = 20261229; const rnd11 = () => { a11 |= 0; a11 = a11 + 0x6D2B79F5 | 0; let t = Math.imul(a11 ^ a11 >>> 15, 1 | a11); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const n11 = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd11(); return (u - 3) / 0.7071; };
   const IX = h => headers.indexOf(h);
   const data = [], names = {}, syms = {}; let youngN = 0;
   SEC.forEach(sec => { for (let n = 0; n < sec[5]; n++) {
@@ -2134,11 +2206,17 @@ function exampleData() {
          day before, and the change on the day follows from that close. */
       { const P = d[IX('Stock Price')], lo = d[IX('Low')], hi = d[IX('High')], open = +(lo + rnd10() * (hi - lo)).toFixed(2), prev = +Math.min(d[IX('52W High')], Math.max(d[IX('52W Low')], open * (1 + 0.012 * n10()))).toFixed(2);
         d.push(prev, open, +(P / prev - 1).toFixed(4)); }
-      /* Every third young company is made to run, so that each of the five ways onto the moonshot list has something
+      /* Every third young company is made to run, so that each of the ways onto the moonshot list has something
          to show: its share is well up over a month and over three, and the year's low was set before the run. */
       if (young && ++youngN % 3 === 1) { const P = d[IX('Stock Price')], m1 = 0.22 + 0.02 * (youngN % 5), m3 = 0.42 + 0.03 * (youngN % 4), was = P / (1 + m3);
         d[IX('Return 1M')] = d[IX('Change 1M')] = +m1.toFixed(4); d[IX('Return 3M')] = d[IX('Change 3M')] = +m3.toFixed(4);
-        if (d[IX('52W Low')] > was * 0.95) { d[IX('52W Low')] = +(was * 0.95).toFixed(2); d[IX('52W Low Date')] = iso(base.getTime() - 110 * 864e5); } } }
+        if (d[IX('52W Low')] > was * 0.95) { d[IX('52W Low')] = +(was * 0.95).toFixed(2); d[IX('52W Low Date')] = iso(base.getTime() - 110 * 864e5); } }
+      /* Analysts, and the growth in profit per share. A large company is followed by many analysts and a small one
+         by few. Profit per share grows about as operating profit does, a little faster where shares are bought
+         back. Nothing is forced: a handful of the small, steady, profitable companies turn out to be followed by
+         few, and they are what the sixth way onto the moonshot list has to show. */
+      { const og = d[IX('OpInc Growth')];
+        d.push(Math.max(0, Math.round(3.2 * Math.log(cap / 1.2e8) + 1.5 * n11())), pe ? +(og - sh + 0.05 * n11()).toFixed(4) : null); } }
   } });
   const m = mapTable(headers, data);
   /* A made-up record of the five reports before the latest, built the way the real one is: one earlier "file" at a
@@ -2164,7 +2242,7 @@ function compute() {
   RES = run(DATA.rows, S.controls, {exclude: excl, excludeCountry: noC, overrides: over, pins: S.mine, tierB: S.tierB, today: DATA.meta.date, ranges: S.rng}); C = RES.C; BY = {}; RES.rows.forEach(r => { BY[r.sym] = r; }); PEERS = peerGroups(RES.rows);
   NEW = new Set();
   if (!DATA.meta.example) {
-    const m = memberships(RES.rows, GK), d = DATA.meta.date, cur = {date: d, m, can: RES.can, rv: RULES_V};     /* can: whether this file could grade businesses at all; rv: under which rules */
+    const m = memberships(RES.rows, GK), d = DATA.meta.date, cur = {date: d, m, can: RES.can, rv: RULES_V, mv: MOON_V};     /* can: whether this file could grade businesses at all; rv and mv: under which rules */
     if (!S.hist || !S.hist.cur) S.hist = {cur, prev: null};
     else if (S.hist.cur.date < d) S.hist = {cur, prev: S.hist.cur};
     else if (S.hist.cur.date === d) S.hist.cur = cur;
@@ -2198,13 +2276,15 @@ const inPool = r => S.ui.pool === 'all' || r.pool === 'main' || (S.ui.pool === '
 const AVIEW = {A: 1, sale: 1, put: 1};
 function baseRows(view) {
   const a = !!AVIEW[view], own = isMoon(view) || view === 'prem', loose = a || own;     /* moonshots and the premium desk keep their own sizes and tests */
-  return RES.rows.filter(r => (a ? r.alist : r.scored) && (own || inPool(r)) && (loose || !r.blocks.length) && (!S.ui.hideWarn || !r.hold) && (S.ui.showRej || verdictOf(r) !== 'Reject'));
+  /* the moonshot lists reach below the smallest company Prism scores: one set aside only for its size can be on them */
+  return RES.rows.filter(r => (a ? r.alist : r.scored || (isMoon(view) && r.aside === 'micro')) && (own || inPool(r)) && (loose || !r.blocks.length) && (!S.ui.hideWarn || !r.hold) && (S.ui.showRej || verdictOf(r) !== 'Reject'));
 }
 const yesCount = r => S.ui.need.filter(k => r.g[k] === true).length;
 function viewNow() {
   const v = S.ui.list || (S.ui.slack ? 'near' : '');
   if (AVIEW[v] && !(RES.can.grade || RES.rows.some(r => r.alist))) return '';     /* this file can't grade businesses */
   if (isMoon(v) && !RES.can.moon) return '';
+  if (v === 'm_quiet' && !RES.can.quiet) return 'moon';     /* this file lacks what the sixth way reads */
   if (v === 'prem' && !RES.can.prem) return '';
   return v;
 }
@@ -2214,7 +2294,7 @@ function viewRows(base, view) {
   if (view === 'sale') return base.filter(r => r.onSale);
   if (view === 'put') return base.filter(r => r.put);
   if (view === 'moon') return base.filter(r => r.moon);
-  if (isMoon(view)) return base.filter(r => r.ms && r.ms.on.includes(view.slice(2)));     /* one of the five ways in */
+  if (isMoon(view)) return base.filter(r => r.ms && r.ms.on.includes(view.slice(2)));     /* one of the six ways in */
   if (view === 'prem') return base.filter(r => r.prem && r.prem.on);
   if (view === 'near') return k > 1 ? base.filter(r => yesCount(r) === k - 1) : [];
   if (view) return base.filter(r => r.lists.includes(view));
@@ -2238,7 +2318,7 @@ const tipFor = (r, k, name) => '<button type="button" class="lnk tip" data-h="' 
 const rowOf = b => BY[b.dataset.sym] || null;
 const HELP = {
   show: () => '<p><b>Which list to read.</b></p><p><b>A-list on sale</b>: the best businesses whose price is low today. Start here.</p><p><b>Put desk</b>: A-list companies that are on sale or fell hard this week, with listed options.</p><p><b>The whole A-list</b>: every A-class business, whatever its price.</p>' +
-    '<p><b>Yes to all five</b>: companies that are cheap and out of favor, judged against their own sector. A different test from the A-list.</p><p><b>Near misses</b>: one question short of that.</p><p><b>Moonshots</b>: companies whose share could multiply, found five ways: growing fast, turning the corner, fallen by half and still growing, running, and funded long shots. Each way is also a list of its own. Most disappoint.</p><p><b>Premium desk</b>: volatile companies with listed options and the cash to last, for selling puts for the premium. A range can break.</p><p><b>Nine named lists</b>: particular situations, such as a strong business at a low price.</p>',
+    '<p><b>Yes to all five</b>: companies that are cheap and out of favor, judged against their own sector. A different test from the A-list.</p><p><b>Near misses</b>: one question short of that.</p><p><b>Moonshots</b>: companies whose share could multiply, found six ways: growing fast, turning the corner, fallen by half and still growing, running, funded long shots, and growing quietly. Each way is also a list of its own. Most disappoint.</p><p><b>Premium desk</b>: volatile companies with listed options and the cash to last, for selling puts for the premium. A range can break.</p><p><b>Nine named lists</b>: particular situations, such as a strong business at a low price.</p>',
   row: () => { const v = viewNow();
     return '<p><b>How to read a row.</b> ' + (v === 'sale' ? 'The first line says why the price counts as low. The tags say whether the business is holding up and whether the price is rising or falling.'
       : v === 'put' ? 'The first line gives the fall this week and how far the price moves in a typical day. The tags give the days to the next earnings report and whether the business is holding up.'
@@ -2249,6 +2329,10 @@ const HELP = {
       '<p><b>Price implies</b> is the yearly growth today\'s price needs to be fair. <b>Entry ceiling</b> is the most you could pay and still expect ' + pct(C.exp_hurdle) + ' a year on cautious growth; "under" means today\'s price is below it.</p>' +
       '<p>Tap any tag for what it means. Tap the row for the full figures and to record your verdict.</p>'; },
   found: () => '<p><b>What Prism found.</b> A few words on why the company is on this list, then small tags.</p><p>Tap a tag for what it means. Tap the row for the figures behind it.</p>',
+  five: () => '<p><b>The five questions.</b> Is the company cheap and out of favor? Prism asks five things: is it a good business, does its price expect little, is it strong enough to wait, is it growing for each share, and is it out of favor.</p>' +
+    '<p>Four of the answers are a rank from 0 to 100 against the companies of its own sector worth ' + money(C.size_min) + ' or more, and a yes needs ' + C.gate + ' or better. Strength is a plain test of debt and new shares.</p>' +
+    '<p>There is no total: a company must pass each question on its own. "Not now" means it is kept off these lists for the moment, for a reason that is tested again with every file.</p>' +
+    '<p>This is a different test from the A-list, which looks at the business alone and leaves the price out.</p>',
   size: () => '<p><b>Size.</b> The market value of the whole company. The lists show companies worth ' + money(C.size_main) + ' or more unless you choose otherwise under More options.</p>',
   implies: () => '<p><b>Price implies.</b> Instead of calling a share cheap, Prism works out the growth today\'s price needs. It assumes you want ' + pct(C.exp_r) + ' a year and that the growth lasts ' + C.exp_N + ' years.</p>' +
     '<p>"Decline" or "No growth" means the price expects very little. "Perfection" means it expects more than ' + pct(C.exp_perf) + ' a year.</p><p>"Readings differ" means cash flow and earnings give very different answers: find out why first.</p>',
@@ -2257,7 +2341,7 @@ const HELP = {
     '<p>None is shown for a cyclical industry, a company with no spare cash, or one with a data warning.</p>',
   verdict: () => '<p><b>Verdict.</b> Your own decision, remembered from file to file. Prism never sets one.</p><p><b>Watch</b>: interesting, waiting for something. <b>Act</b>: an order or a put is open. <b>Own</b>: you hold the shares. <b>No action</b>: fine company, wrong price. <b>Reject</b>: hide it from every list.</p>' +
     '<p>Open a row to add your thesis, a review date and what you did.</p>',
-  pool: () => '<p><b>Company size.</b> Which companies the lists include, by market value. "Large" is ' + money(C.size_main) + ' and up; mid-size adds those from ' + money(C.size_ext) + '.</p><p>Moonshots keep their own range: from the smallest company Prism scores, ' + money(C.size_min) + ', up to ' + money(C.moon_max) + '.</p>',
+  pool: () => '<p><b>Company size.</b> Which companies the lists include, by market value. "Large" is ' + money(C.size_main) + ' and up; mid-size adds those from ' + money(C.size_ext) + '.</p><p>Moonshots keep their own range, ' + money(C.ms_min) + ' to ' + money(C.moon_max) + ': a long shot is often small, so those lists reach below the smallest company asked the five questions (' + money(C.size_min) + ').</p>',
   sort: () => '<p><b>Order.</b> "Best fit first" uses each list\'s own order. On the on-sale list that is businesses that are holding up first, then the most signs of a low price. On the put desk it is the biggest fall this week.</p><p>The other choices order every list by one measure. "Most under the entry ceiling" puts first the companies whose price is furthest below the most to pay; those with no ceiling go last.</p>',
   hideWarn: () => '<p><b>Data warnings.</b> A figure that looks too good is usually a one-off or an error: a cash yield above ' + pct(C.flag_fcf) + ', a P/E under ' + C.flag_pe + ', cash larger than the company, or a share count that halved or doubled.</p><p>Those companies stay hidden unless you untick this.</p>',
   showRej: () => '<p><b>Rejected companies.</b> A company you gave the verdict Reject is hidden from every list. Tick this to see them again, and change the verdict to bring one back.</p>',
@@ -2275,7 +2359,8 @@ const HELP = {
     '<p><b>Deeper dive</b>, at the top of an opened company, puts it in the queue. On your claude.ai link the queue is kept online, in a part only you can read: say "read my queue" in a Claude Code session for these tools, and the research arrives here by itself. Anywhere else, press <b>Download the queue</b>, hand the file over, and <b>Load a research file</b> when it comes back.</p>' +
     '<p>Every finding carries the passage it rests on, copied from the filing, with a link. A program checked each passage against the filing; a finding whose passage was not there was thrown away. It is still an AI reading: check what matters to you. It is research, not advice.</p>',
   chat: () => '<p><b>Take it to a chat.</b> Prism works from one file and has no AI. So there are things it cannot tell you: why a price fell, what a company\'s rivals are doing, whether its managers are any good.</p>' +
-    '<p>An AI chat can dig into those with you, if it has somewhere to start. This box puts what Prism found about the company, its figures and the questions it leaves open, into one block of text. Copy it, paste it into ChatGPT, Claude or another AI chat, and ask what you like.</p>' +
+    '<p>An AI chat can dig into those with you, if it has somewhere to start. This box holds a brief in plain text: it asks the chat for a deep dive on the company, and hands over what Prism found. Copy it, paste it into ChatGPT, Claude or another AI chat, and ask what you like after that.</p>' +
+    '<p>The brief asks two things first. <b>Why does this company need to exist?</b> Who pays it and what they would lose without it, what they would use instead, and who keeps the profit. <b>Why could it be compelling, and what would make that wrong?</b> What has changed, who it is up against, what would have to be true, who runs it, and what would show the case right or wrong. Then come the questions your own file points at: a price that fell after results, a quarter that turned down, heavy stock pay.</p>' +
     '<p>If you already pay for a chat it costs nothing more, and it can look at the news and the latest results. But nothing checks what it says. Ask for its sources, and look up the figures that matter in the company\'s own reports.</p>' +
     '<p><b>Deeper dive</b> is the other way on. It is slower and uses your Claude plan, but every finding comes back to this page with the passage it rests on, checked against the filing.</p>' +
     '<p>Prism sends nothing anywhere: you carry the text over yourself. It leaves out your verdict and your notes.</p>',
@@ -2671,43 +2756,60 @@ Object.assign(HELP, {
       '<p>Under all of them, the price is lower than it has mostly been over each stretch. Over the short ones and under the long one, it has turned up lately. How often it has crossed them is on the chart, not in a file.</p>'; }
 });
 /* ---------- a note for every line of "Is it a moonshot?" ----------
-   The five ways share one shape: what the way looks for, the company's own figures, whether it has the marks and
+   The six ways share one shape: what the way looks for, the company's own figures, whether it has the marks and
    whether it is on the list, then the first thing to check and what would make it wrong. */
 const MW_SAYS = {
   grow: () => 'Sales are growing quickly now and are expected to go on growing, and each sale leaves enough over to pay for more growth: sales up ' + pct(C.ms_grow_q) + ' or more in the latest quarter against a year before, ' + pct(C.ms_grow_n) + ' or more expected next year, and a gross margin of ' + pct(C.ms_gm) + ' or more. A growth figure above ' + pct(C.ms_grow_cap) + ' is not counted: it means there were next to no sales a year before, or that a company was bought.',
   turn: () => 'The business keeps little of its sales as profit so far (between ' + pct(C.ms_thin_lo) + ' and ' + pct(C.ms_thin_hi) + '), though a good part of each sale is left after the cost of making it (a gross margin of ' + pct(C.ms_gm) + ' or more). And there is one sign that profit is arriving: operating profit up ' + pct(C.ms_profit) + ' or more both in the latest quarter and over the year; or gross profit growing ' + Math.round(C.ms_gap * 100) + ' points faster than sales; or its first profitable year.',
   fall: () => 'The share is ' + pct(C.ms_fall) + ' or more below its highest price of the past year, yet the business is still growing: sales up ' + pct(C.ms_fall_g) + ' or more over the year, or spare cash coming in with sales expected to grow ' + pct(C.ms_fall_n) + '.',
   run: () => 'The share is up ' + pct(C.ms_run_1) + ' or more in a month and ' + pct(C.ms_run_3) + ' or more in three, and sales in the latest quarter grew ' + pct(C.ms_grow_q) + ' or more. The market has noticed something, and the business gives it a reason.',
-  bet: () => 'A company that loses money, spends more than it takes in, and has the money to go on doing so: more cash than debt, cash for ' + C.ms_runway + ' years or more at today\'s spending, and a share count growing no faster than ' + pct(C.ms_dil_bet) + ' a year. Its share has moved a long way: up ' + pct(C.ms_bet_up) + ' in three months, or ' + pct(C.ms_fall) + ' under its high. It needs no sales yet.'
+  bet: () => 'A company that loses money, spends more than it takes in, and has the money to go on doing so: more cash than debt, cash for ' + C.ms_runway + ' years or more at today\'s spending, and a share count growing no faster than ' + pct(C.ms_dil_bet) + ' a year. Its share has moved a long way: up ' + pct(C.ms_bet_up) + ' in three months, or ' + pct(C.ms_fall) + ' under its high. It needs no sales yet.',
+  quiet: () => 'A profitable business that grows steadily and that few people watch. Nine marks, all needed: worth ' + money(C.ms_q_max) + ' or less; sales up ' + pct(C.ms_q_grow) + ' or more over the year; profit per share up ' + pct(C.ms_q_eps) + ' or more; an operating margin no narrower than a year before; spare cash coming in; a return on capital of ' + pct(C.ms_q_roic) + ' or more; more cash than debt, or debt after cash of at most ' + C.ms_q_lev + ' times EBITDA (what the business earns in a year before interest, tax and the wearing out of its equipment); a share count growing no faster than ' + pct(C.ms_q_dil) + ' a year; and ' + C.ms_q_an + ' analysts or fewer following it.'
 };
 const MW_MIND = {
-  grow: 'Fast growth is the commonest reason a share multiplies, and the commonest reason one is overpriced. The table below says how much of a double the growth could carry.',
+  grow: 'Fast growth is the commonest reason a share multiplies, and the commonest reason one is overpriced. "What would a double take?" says how much of a double the growth could carry.',
   turn: 'When profit starts to arrive, it can grow far faster than sales for a while, and the market often prices that in late. One good quarter proves little: that is why the year is asked for as well.',
   fall: 'A fall this deep always has a reason. The share multiplies only if the reason passes.',
   run: 'The danger is plain: buying after the good news is in the price.',
-  bet: 'The file can check only that it can pay its way. Whether there is a business at the end of the spending is in its filings and its news, not in a download. Most of these fail.'
+  bet: 'The file can check only that it can pay its way. Whether there is a business at the end of the spending is in its filings and its news, not in a download. Most of these fail.',
+  quiet: 'A share can multiply without a story. A business that earns a high return and keeps growing compounds, and where few analysts follow it the market can be slow to pay for that. The file shows one year: whether it has done this for many is in its annual reports.'
 };
+/* the nine marks of growing quietly, in words for its note */
+const QM = {small: 'its size', sales: 'sales growth', profit: 'growth in profit per share', margin: 'a margin that held', cash: 'spare cash coming in', returns: 'its return on capital', debt: 'little debt', shares: 'few new shares', few: 'few analysts'};
 M_WAYS.forEach(k => { HELP['w_' + k] = b => { const r = rowOf(b); if (!r || !r.ms) return ''; const M = r.ms, v = M.w[k], on = M.on.includes(k), bad = ['size', 'trade', 'last', 'shares', 'sales'].filter(x => M.t[x] !== true);
-  return '<p><b>' + MW[k][1] + '.</b> ' + MW_SAYS[k]() + '</p><p>' + esc(r.sym + MWL[k][0](r)) + '. ' + (v === true ? (on ? 'It has the marks, and it is on the list by this way.' : 'It has the marks, but it fails a test every moonshot must pass (' + bad.map(x => MT[x][0].toLowerCase()).join(', ') + '), so it is not on the list by this way.') : v === false ? 'It does not have the marks.' : 'The file cannot say, and that is not a pass.') + '</p>' +
-    '<p>' + MW_MIND[k] + '</p><p><b>First check.</b> ' + MW[k][2] + '</p><p><b>Wrong if.</b> ' + MW[k][3] + '</p>'; }; });
+  const miss = k !== 'quiet' || v === true ? '' : [[x => x === false, ' It misses: '], [x => x == null, ' The file cannot say: ']].map(a => { const ks = Q_MARKS.filter(x => a[0](M.q[x])).map(x => QM[x]); return ks.length ? a[1] + ks.join(', ') + '.' : ''; }).join('');
+  /* a blank in a column of counts: read as nobody, and said, because nothing else on the page reads a blank as an answer */
+  const blank = k === 'quiet' && r.analysts == null && M.q.few === true ? '<p>Your file gives no analyst count for ' + esc(r.sym) + '. Prism reads a blank there as nobody following it, which is what it nearly always means. If the company is well known, look that up.</p>' : '';
+  return '<p><b>' + MW[k][1] + '.</b> ' + MW_SAYS[k]() + '</p><p>' + esc(r.sym + MWL[k][0](r)) + '. ' + (v === true ? (on ? 'It has the marks, and it is on the list by this way.' : 'It has the marks, but it fails a test every moonshot must pass (' + bad.map(x => MT[x][0].toLowerCase()).join(', ') + '), so it is not on the list by this way.') : v === false ? 'It does not have the marks.' : 'The file cannot say, and that is not a pass.') + miss + '</p>' +
+    blank + '<p>' + MW_MIND[k] + '</p><p><b>First check.</b> ' + MW[k][2] + '</p><p><b>Wrong if.</b> ' + MW[k][3] + '</p>'; }; });
 const MT_WHY = {
-  size: ['Prism looks for moonshots among the companies it scores, from the smallest it scores up to a size above which a share seldom multiplies, and leaves out any whose figures carry a data warning.', 'Very small companies trade thinly and their figures are often wrong. The lower mark is "Smallest company scored" under Settings.'],
+  size: ['Prism looks for moonshots from a small size up to one above which a share seldom multiplies, and leaves out any company whose figures carry a data warning. A long shot is often small, so these lists reach below the smallest company that is asked the five questions.', 'Very small companies trade thinly and their figures are more often wrong. The lower mark is "Moonshots: smallest company" under Settings.'],
   trade: ['The share price, and the dollars that change hands on an average day: the price times the shares traded.', 'A share that hardly trades is easy to buy and hard to sell.'],
   last: ['A share cannot multiply if the company runs out of money first. The test: more cash than debt, or spare cash coming in. And if it spends more than it takes in, its cash must last at today\'s spending.', 'A company that runs short sells new shares, usually at a low price, and every sale takes a slice from the shares already out.'],
   shares: ['How much the number of shares grew over the past year.', 'Each new share is a claim on the same company. When the count grows by a tenth, the company must be worth a tenth more for each share just to stand still. A funded long shot is allowed more.'],
-  sales: ['A year\'s sales.', 'Four of the five ways rest on growth, and growth on almost no sales is noise: from one million to three is "up 200%". A funded long shot is let off this test.']
+  sales: ['A year\'s sales.', 'Five of the six ways rest on growth, and growth on almost no sales is noise: from one million to three is "up 200%". A funded long shot is let off this test.']
 };
 ['size', 'trade', 'last', 'shares', 'sales'].forEach(k => { HELP['k_' + k] = b => { const r = rowOf(b); if (!r || !r.ms) return ''; const t = r.ms.t[k];
   return '<p><b>' + MT[k][0] + '.</b> ' + MT_WHY[k][0] + '</p><p>' + esc(r.sym + MT[k][1](r)) + '. The test ' + MT[k][2]() + '. ' + (t === true ? 'It passes.' : t === false ? 'It fails this test.' : 'The file cannot say, and a test it cannot answer is not a pass.') + '</p><p>' + MT_WHY[k][1] + '</p>'; }; });
 Object.assign(HELP, {
   moonbox: () => { const Y = RES.year, nf = x => x.toLocaleString('en-US');
-    return '<p><b>Is it a moonshot?</b> A share that could multiply: double, or far more. Prism looks five ways, and asks four things of every company first, because a share cannot multiply if the company does not last.</p>' +
-      '<p>What a file cannot see is the story: what the company sells, who it is up against, what could transform it, and whether it is still the same business. <b>Take it to a chat</b> carries those questions.</p>' +
+    return '<p><b>Is it a moonshot?</b> A share that could multiply: double, or far more. Prism looks six ways, and asks four things of every company first, because a share cannot multiply if the company does not last.</p>' +
+      '<p>The box says first why the company is here, with the first thing to check and what would make it wrong. The tests, the sums and the other ways are one tap further.</p>' +
+      '<p>What a file cannot see is the story: why the company needs to exist, who it is up against, what could transform it, and whether it is still the same business. <b>Take it to a chat</b> carries those questions.</p>' +
       '<p>Most companies like these disappoint.' + (Y && Y.n ? ' Over the past year ' + nf(Y.up) + ' shares in ' + (DATA.meta.example ? 'the example' : 'your file') + ' doubled and ' + nf(Y.down) + ' lost half or more, and a file holds only the companies still listed.' : '') + ' No mark here has been tested, nothing is added up into a score, and none of it is advice.</p>'; },
   w_event: b => { const r = rowOf(b); return '<p><b>One-event risk.</b> ' + (r ? esc(r.sym) + ' is filed under ' + esc(r.industry) + '. ' : '') + 'Prices in that industry often turn on a single event: a trial result, or a regulator\'s decision.</p>' +
     '<p>Such a share can multiply or collapse in a day, and no file can weigh the odds. Find out what is due, and when.</p>'; },
+  w_new: b => { const r = rowOf(b), J = r ? joinedSince(r) : null;
+    return '<p><b>New on the moonshot list.</b> ' + (J ? esc(r.sym) + ' was not on it in your file of ' + day(J.since) + '. ' + joinedWords(J) : 'This company was not on the list in your previous file.') + '</p>' +
+      '<p>Ask why it turned up today. A company often comes onto a list for a mechanical reason: its price crossed a mark, its trading picked up, a forecast moved. None of that is news about the business.</p>' +
+      '<p>When results came out in between, they are the news, and the first thing to read.</p>'; },
+  k_worse: b => { const r = rowOf(b), st = r ? stressRead(r, C) : null; if (!st) return '<p><b>If things go worse.</b> Worked only for a company that spends more than it takes in.</p>';
+    return '<p><b>If things go worse.</b> A company that spends more than it takes in lives on its cash. Plans slip and costs rise, so the same cash is worked out at one and a half times and at twice today\'s spending.</p>' +
+      '<p>' + esc(r.sym) + ' holds ' + money(r.cash) + ' in cash and spends ' + money(st.burn) + ' a year more than it takes in: ' + yrsW(st.y1) + ' years at that rate, ' + yrsW(st.y15) + ' at one and a half times, ' + yrsW(st.y2) + ' at twice.</p>' +
+      (st.add != null ? '<p>When the cash runs short a company sells new shares, and seldom at the full price. Raising ' + C.ms_runway + ' more years of today\'s spending (' + money(st.need) + ') would add about ' + pct(st.add) + ' to its share count at today\'s price, and ' + pct(st.addLow) + ' at a quarter under it. Each new share is a claim on the same company.</p>' : '') +
+      '<p>These are sums on one year\'s figures from the file. They are not forecasts.</p>'; },
   dbl: () => '<p><b>What would a double take?</b> A share doubles when the whole company comes to be worth twice as much, and more than twice if it sells new shares on the way.</p>' +
-    '<p>A company is worth its sales times what the market pays for each dollar of them. So a double has to come from more sales, from the market paying more for each dollar of sales, or from both. The table works that out for a share that doubles, triples, goes up fivefold and tenfold.</p>' +
+    '<p>A company is worth its sales times what the market pays for each dollar of them. So a double has to come from more sales, from the market paying more for each dollar of sales, or from both. The box gives the answer in a line; <b>The sums</b> works it out for a share that doubles, triples, goes up fivefold and tenfold, says what profit a double needs, and what more shares would do to it.</p>' +
     '<p>Each figure says what would have to be true. None is a forecast, and none is a price to aim at.</p>' +
     '<p><b>A doubled share is not a doubled pot.</b> With a tenth of your money in one company, a double adds a tenth to the pot: the share would have to go up elevenfold to double the pot. With a quarter in it, fivefold. With half, threefold. And if the stake is lost, a tenth leaves nine tenths standing, where half leaves half.</p>',
   y_grow: b => { const r = rowOf(b); if (!r) return ''; const d = doubleRead(r, C, S.ui.dbl), x = d.rows[0];
@@ -2761,7 +2863,7 @@ function render() {
     (k > 1 ? '<option value="near">Near misses: one question short (' + cnt('near') + ')</option>' : '') + '</optgroup>' +
     (RES.can.moon || RES.can.prem || OLDER ? '<optgroup label="Long shots">' + (RES.can.moon ? '<option value="moon">Moonshots (' + cnt('moon') + ')</option>' : '') +
       (RES.can.prem ? '<option value="prem">Premium desk (' + cnt('prem') + ')</option>' : OLDER ? '<option value="x2" disabled>Premium desk: load your file again</option>' : '') + '</optgroup>' : '') +
-    (RES.can.moon ? '<optgroup label="Moonshots, one way in at a time">' + M_WAYS.map(k => '<option value="m_' + k + '">' + MW[k][0] + ' (' + cnt('m_' + k) + ')</option>').join('') + '</optgroup>' : '') +
+    (RES.can.moon ? '<optgroup label="Moonshots, one way in at a time">' + M_WAYS.filter(k => k !== 'quiet' || RES.can.quiet).map(k => '<option value="m_' + k + '">' + MW[k][0] + ' (' + cnt('m_' + k) + ')</option>').join('') + '</optgroup>' : '') +
     '<optgroup label="Nine named lists">' + LISTS.map(id => '<option value="' + id + '">' + LI[id][0] + ' (' + n(base5.filter(r => r.lists.includes(id)).length) + ')</option>').join('') + '</optgroup>';
   $('show').value = view;
   let rows = viewRows(base, view);
@@ -2773,7 +2875,7 @@ function render() {
   NEW = new Set(); let since = '';
   const hk = view === '' ? 'all' : view, H = S.hist;
   const canKey = AVIEW[view] ? 'grade' : isMoon(view) ? 'moon' : view === 'prem' ? 'prem' : null;
-  const comparable = !canKey || (H && H.prev && H.prev.can && H.prev.can[canKey] && (canKey === 'prem' || H.prev.rv === RULES_V));   /* the earlier file must have been able to make this list, under the same rules */
+  const comparable = !canKey || (H && H.prev && H.prev.can && H.prev.can[canKey] && (canKey === 'prem' || (canKey === 'moon' ? H.prev.mv === MOON_V : H.prev.rv === RULES_V)));   /* the earlier file must have been able to make this list, under the same rules */
   if (H && H.prev && !m.example && H.cur.date === m.date && H.prev.m[hk] && H.cur.m[hk] && comparable) { const old = new Set(H.prev.m[hk]); H.cur.m[hk].forEach(x => { if (!old.has(x)) NEW.add(x); });
     const a = Array.from(NEW), where = view === '' ? ' on the all-five list' : ' here';
     since = ' Since your last file (' + day(H.prev.date) + '), ' + (a.length ? a.length + (a.length === 1 ? ' name is' : ' names are') + ' new' + where + ': ' + a.slice(0, 12).join(', ') + (a.length > 12 ? '…' : '') + '.' : 'no name is new' + where + '.'); }
@@ -2787,11 +2889,12 @@ function render() {
     lede = 'Graded on the business alone, whatever the price: high returns on capital for five years, ' + C.a_years + ' straight profitable years, growing sales, profits that arrive as cash, a steady share count and little debt. Banks and insurers have six tests of their own. Open a row to put a company on your A-list or take it off.'; }
   else if (isMoon(view)) { const Y = RES.year, way = view.slice(2);
     title = view === 'moon' ? n(rows.length) + (one ? ' moonshot' : ' moonshots') : cntc + ': ' + MW[way][0].toLowerCase();
-    lede = (view === 'moon' ? 'Shares that could multiply, found five ways. Each row names its way in.'
+    lede = (view === 'moon' ? 'Shares that could multiply, found six ways. Each row names its way in.'
       : way === 'grow' ? 'Sales up ' + pct(C.ms_grow_q) + ' in the latest quarter and ' + pct(C.ms_grow_n) + ' expected next year, with cash to last.'
       : way === 'turn' ? 'A thin profit margin that is widening, or a first profitable year.'
       : way === 'fall' ? 'Half or more below the year\'s high, yet still growing. Find why it fell.'
       : way === 'run' ? 'Up ' + pct(C.ms_run_1) + ' in a month and ' + pct(C.ms_run_3) + ' in three, with sales to match. Much is in the price.'
+      : way === 'quiet' ? 'Profitable, growing steadily, and followed by ' + C.ms_q_an + ' analysts or fewer. The least followed come first.'
       : 'Losing money and spending more than they take in, with ' + C.ms_runway + ' years of cash or more.') +
       ' Most companies like these disappoint' + (Y && Y.n ? ': over the past year ' + n(Y.up) + ' shares in this file doubled and ' + n(Y.down) + ' lost half.' : '.'); }
   else if (view === 'prem') { title = cntc + ' on the premium desk';
@@ -2893,6 +2996,7 @@ const gapWords = r => r.price <= r.ceiling ? pct(1 - r.price / r.ceiling) + ' un
    industry and a price that does not already assume very high growth. */
 function noCeil(r) {
   if (r.a && r.a.lender) return ['bank or insurer', 'a bank or an insurer has no spare-cash figure to work a ceiling from'];
+  if (r.aside === 'micro') return ['small company', 'Prism works a ceiling only for the companies it asks the five questions, and this one is under that size'];
   if (!r.scored) return ['not scored', 'Prism does not score this company'];
   if (!(r.fcfy > 0)) return ['no cash flow', 'free cash flow is not positive'];
   if (r.hold) return ['data warning', 'the figures carry a data warning'];
@@ -2984,8 +3088,13 @@ function dividendLine(r) {
 /* ---------- signs that a business is winning ---------- */
 /* Which collapsible parts of a company's detail the reader has opened or closed, so that a redraw leaves them alone. */
 const KEEP = {};
-document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.keep) KEEP[d.dataset.keep] = d.open; }, true);
-const keepOpen = (key, dflt) => (KEEP[key] != null ? KEEP[key] : dflt) ? ' open' : '';
+/* Only the reader's own choice is kept. A box that is drawn open tells the page so as well (the browser sends the same
+   signal as for a tap), and that must not be taken for a choice: a company seen on the moonshot list and then on the
+   premium desk would open with both lists' boxes. So a box says how it was meant to be drawn (data-dflt), and a
+   state that matches it is forgotten. */
+document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.dataset || !d.dataset.keep) return;
+  if (d.open === (d.dataset.dflt === '1')) delete KEEP[d.dataset.keep]; else KEEP[d.dataset.keep] = d.open; }, true);
+const keepOpen = (key, dflt) => (dflt ? ' data-dflt="1"' : '') + ((KEEP[key] != null ? KEEP[key] : dflt) ? ' open' : '');
 const hbs = (k, sym) => '<button type="button" class="hlp" data-h="' + k + '" data-sym="' + esc(sym) + '" aria-label="More about this">?</button>';
 const capFirst = t => t.charAt(0).toUpperCase() + t.slice(1);
 /* how a sign's figure is written: always one decimal for a percentage, because the changes that matter are small */
@@ -3366,11 +3475,14 @@ function avgWords(a) {
   if (!over.length || !under.length) return '<b>' + (over.length ? 'over ' : 'under ') + all + '</b>, by ' + andList(a.map(x => pct(Math.abs(x.vs))));
   return '<b>over ' + names(over) + ', under ' + names(under) + '</b>';
 }
-function tradeBox(r) {
+function tradeBox(r, tile) {
   if (!premShown(r) || !(r.price > 0)) return '';
-  const t = tradeOf(r), T = r.prem.t.traded, d = r.trend6, soft = t.rows.some(x => !x.loX || !x.hiX);
+  const t = tradeOf(r), T = r.prem.t.traded, d = r.trend6, soft = t.rows.some(x => !x.loX || !x.hiX), key = 'tr:' + r.sym, y1 = t.rows.find(x => x.k === 'y1');
+  const gist = [t.worth != null ? 'about ' + money(t.worth) + ' a day' : '', y1 && y1.pos != null ? (y1.pos <= 0.005 ? 'at its low of the year' : y1.pos >= 0.995 ? 'at its high of the year' : p0(y1.pos) + ' of the way up its year\'s range') : ''].filter(Boolean).join(' · ');
   const line = (k, name, fig, sub, words) => '<div class="trg" data-st="' + k + '"><span>' + tipFor(r, 'g_' + k, name) + '</span><span><span class="fig">' + fig + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><span>' + words + '</span></div>';
-  let h = '<div class="dbox trd" data-trade="' + esc(r.sym) + '"><h4>Trading and price range' + hb('tradebox') + '</h4>';
+  /* on the premium desk it is a tile, there without a tap, as the owner asked; on any other list it is one line until tapped */
+  let h = tile ? '<div class="dbox trd" data-trade="' + esc(r.sym) + '"><h4>Trading and price range' + hb('tradebox') + '</h4>'
+    : '<details class="dbox fold trd" data-trade="' + esc(r.sym) + '" data-keep="' + esc(key) + '"' + keepOpen(key, false) + '><summary>Trading and price range' + hb('tradebox') + '<span class="gist">' + esc(gist) + '</span></summary>';
   if (OLDER && !RES.can.day) h += '<p class="note"><span class="pill warn">Load your file again</span> The copy of your file that this browser kept is from before Prism read a day\'s trading, its low and high, and the change in the price over each stretch. Until you do, those are missing here.</p>';
   h += '<div class="trgw"><div class="kv w"><span>' + tipFor(r, 'g_shares', 'Shares traded') + ' on an average day: ' + (t.shares == null ? NOFIG : sgBig(t.shares) + (t.worth != null ? ', worth about ' + money(t.worth) : '')) + '</span><b>' + (T === true ? '✓' : T === false ? '✗' : '?') + '</b><i>needs ' + sgBig(C.pd_vol) + '</i>' +
     '<span>' + tipFor(r, 'g_today', 'Traded today') + ': ' + (t.today == null ? NOFIG : sgBig(t.today) + (t.rel != null ? ', ' + relWords(t.rel) : '')) + '</span><b></b><i></i></div>';
@@ -3388,83 +3500,115 @@ function tradeBox(r) {
   h += '</div>';
   if (soft) h += '<p class="note"><b>"Or lower" and "or higher".</b> A file gives a low and a high for today and for the past year only. Between those, Prism shows the least each range can be, from the prices it knows. The chart has the real figures.</p>';
   h += '<p class="note">' + (DRIFT[d.word] ? tag(DRIFT[d.word][0], 't_drift', DRIFT[d.word][1], r) + ' ' : '') + 'A price near its low is where this trade begins. It is also what every day of a long fall looks like: see "Sideways, or sliding?" under "Is it one for the premium desk?". How the options trade is not in the file. Tap a name for what it means.</p>';
-  return h + '</div>';
+  return h + (tile ? '</div>' : '</details>');
 }
 /* ---------- moonshots: a company's box ----------
-   The engine's moonRead says which of the five ways a company comes in by, and doubleRead what a double would take.
-   The box shows both: four tests every moonshot must pass (and the sales a growth figure needs), the five ways with
-   the company's own figures, and a short table of what would have to be true for the share to double, triple, go up
-   fivefold and tenfold. It gives no odds, no target and no advice, and adds nothing up. */
+   The engine's moonRead says which of the six ways a company comes in by, and doubleRead what a double would take.
+   The box says first why the company is here: the ways it comes in by, with its own figures, the first thing to
+   check and what would make it wrong. Then whether it can last, in a line, and what a double would take, in a line.
+   The tests, the sums and the ways it does not come in by are one tap further, each in a fold of its own: the owner
+   asked on 2026-12-29 for Prism to be cleaned up, and this box had grown to three phone screens. It gives no odds,
+   no target and no advice, and adds nothing up. */
 const udP = x => x == null ? NOFIG : (x < 0 ? 'down ' : 'up ') + pct(Math.abs(x));
 const yrsW = x => x >= 10 ? 'over 10' : x.toFixed(1).replace(/\.0$/, '');
 const lastShort = r => r.runway == null ? 'Cash: ' + NOFIG : r.fcf >= 0 ? 'Earns its own cash' : 'Cash for ' + yrsW(r.runway) + ' years at today\'s spending';
+const followW = n => n === 0 ? 'no analyst follows it' : n === 1 ? 'one analyst follows it' : n + ' analysts follow it';
 /* a row's first line, by the way in */
 const MLINE = {
   grow: r => 'Sales up ' + p0(r.revgq) + ' in the latest quarter · ' + p0(r.revgn) + ' expected next year',
   turn: r => (r.ms.arm.turn === 'profit' ? 'Operating profit up ' + p0(r.oigq) + ' in the latest quarter' : r.ms.arm.turn === 'gross' ? 'Gross profit ' + (r.gpg < 0 ? 'down ' : 'up ') + p0(Math.abs(r.gpg)) + ', sales ' + (r.revg < 0 ? 'down ' : 'up ') + p0(Math.abs(r.revg)) : 'Its first profitable year') + ' · keeps ' + p0(r.om) + ' of sales',
   fall: r => p0(-r.dd) + ' below its high · ' + (r.ms.arm.fall === 'grew' ? 'sales up ' + p0(r.revg) + ' over the year' : 'spare cash coming in, sales expected up ' + p0(r.revgn)),
   run: r => 'Up ' + p0(r.ret1m) + ' in a month and ' + p0(r.ret3m) + ' in three · sales up ' + p0(r.revgq),
-  bet: r => 'Loses money and spends more than it takes in · ' + (r.ms.arm.bet === 'up' ? 'up ' + p0(r.ret3m) + ' in three months' : p0(-r.dd) + ' below its high')
+  bet: r => 'Loses money and spends more than it takes in · ' + (r.ms.arm.bet === 'up' ? 'up ' + p0(r.ret3m) + ' in three months' : p0(-r.dd) + ' below its high'),
+  quiet: r => 'Sales up ' + p0(r.revg) + ', profit per share up ' + p0(r.epsg) + ' · earns ' + p0(r.roic) + ' on its capital' + (r.analysts != null ? ' · ' + followW(r.analysts) : '')
 };
 /* the four tests and the sales a growth figure needs: the name that opens the note, what stands after it, the pass mark */
 const MT = {
-  size: ['Size', r => ': ' + (r.cap == null ? NOFIG : money(r.cap)) + (r.hold ? ', with a data warning' : ''), () => 'needs ' + money(C.size_min) + ' to ' + money(C.moon_max)],
+  size: ['Size', r => ': ' + (r.cap == null ? NOFIG : money(r.cap)) + (r.hold ? ', with a data warning' : ''), () => 'needs ' + money(C.ms_min) + ' to ' + money(C.moon_max)],
   trade: ['Trading', r => ': ' + (r.price == null || r.vol == null ? NOFIG : money(r.price * r.vol) + ' changes hands on an average day, at ' + price(r.price) + ' a share'), () => 'needs ' + money(C.ms_liq) + ' a day, at ' + price(C.ms_price) + ' or more'],
   last: ['Cash to last', r => ': ' + (r.fcf == null ? NOFIG : r.fcf >= 0 ? (r.netcash > 0 ? 'more cash than debt, and ' : '') + 'it earns its own cash' : 'it spends ' + money(-r.fcf) + ' a year more than it takes in' + (r.runway == null ? '' : '; cash for ' + yrsW(r.runway) + ' years') + (r.netcash != null && r.netcash <= 0 ? '; more debt than cash' : '')), () => 'needs ' + C.ms_runway + ' years'],
   shares: ['New shares', r => ': ' + (r.sh == null ? NOFIG : 'share count ' + (r.sh < 0 ? 'down ' : 'up ') + pct(Math.abs(r.sh)) + ' in a year'), () => 'needs ' + pct(C.ms_dil) + ' or less'],
   sales: ['Sales', r => ': ' + (r.rev == null ? NOFIG : money(r.rev) + ' a year'), () => 'needs ' + money(C.ms_rev)]
 };
-/* the five ways: what stands after the name for this company, and the marks in words */
+/* the six ways: what stands after the name for this company, and the marks in words */
 const MWL = {
   grow: [r => ': sales ' + udP(r.revgq) + (r.revgq > C.ms_grow_cap ? ' (too much to mean anything)' : '') + ' in the latest quarter, ' + (r.revgn == null ? 'no forecast' : pct(r.revgn)) + ' expected next year; gross margin ' + (r.gm == null ? NOFIG : pct(r.gm)), () => 'needs ' + pct(C.ms_grow_q) + ', ' + pct(C.ms_grow_n) + ' and ' + pct(C.ms_gm)],
   turn: [r => ': keeps ' + (r.om == null ? 'an unknown share' : pct(r.om)) + ' of sales as operating profit; ' + (r.ms.sign === 'profit' ? 'that profit is up ' + pct(r.oigq) + ' in the quarter and ' + pct(r.oig) + ' over the year' : r.ms.sign === 'gross' ? 'gross profit ' + udP(r.gpg) + ', sales ' + udP(r.revg) : r.ms.sign === 'first' ? 'its first profitable year' : 'no sign that profit is arriving'), () => 'needs ' + pct(C.ms_thin_lo) + ' to ' + pct(C.ms_thin_hi) + ', and a sign'],
   fall: [r => ': ' + (r.dd == null ? NOFIG : pct(-r.dd) + ' below its high') + '; sales ' + udP(r.revg) + ' over the year', () => 'needs ' + pct(C.ms_fall) + ' below, and still growing'],
   run: [r => ': ' + udP(r.ret1m) + ' in a month, ' + udP(r.ret3m) + ' in three; sales ' + udP(r.revgq) + ' in the latest quarter', () => 'needs ' + pct(C.ms_run_1) + ', ' + pct(C.ms_run_3) + ' and ' + pct(C.ms_grow_q)],
-  bet: [r => ': ' + (r.fcf == null ? NOFIG : r.fcf >= 0 ? 'it earns its own cash, so it is no long shot of this kind' : r.ni >= 0 ? 'it makes a profit, so it is no long shot of this kind' : 'loses money, and spends ' + money(-r.fcf) + ' a year more than it takes in' + (r.runway == null ? '' : ', with cash for ' + yrsW(r.runway) + ' years') + '; ' + udP(r.ret3m) + ' in three months'), () => 'needs ' + C.ms_runway + ' years of cash, and a big move']
+  bet: [r => ': ' + (r.fcf == null ? NOFIG : r.fcf >= 0 ? 'it earns its own cash, so it is no long shot of this kind' : r.ni >= 0 ? 'it makes a profit, so it is no long shot of this kind' : 'loses money, and spends ' + money(-r.fcf) + ' a year more than it takes in' + (r.runway == null ? '' : ', with cash for ' + yrsW(r.runway) + ' years') + '; ' + udP(r.ret3m) + ' in three months'), () => 'needs ' + C.ms_runway + ' years of cash, and a big move'],
+  quiet: [r => ': sales ' + udP(r.revg) + ' and profit per share ' + udP(r.epsg) + ' over the year; earns ' + (r.roic == null ? 'an unknown return' : pct(r.roic)) + ' on its capital; ' + (r.analysts != null ? followW(r.analysts) : RES.can.quiet ? 'no analyst is counted for it' : 'the file does not count analysts'), () => 'needs ' + pct(C.ms_q_grow) + ', ' + pct(C.ms_q_eps) + ', ' + pct(C.ms_q_roic) + ', and ' + C.ms_q_an + ' analysts or fewer']
 };
-/* offered for a company on the list, and for any company Prism scores while a moonshot list is on show */
-const moonShown = r => RES.can.moon && !!r.ms && r.scored && (r.moon || isMoon(viewNow()));
+/* offered for a company on the list, and for any company that could be on it while a moonshot list is on show: one
+   Prism scores, or one set aside only for being small */
+const moonShown = r => RES.can.moon && !!r.ms && (r.scored || r.aside === 'micro') && (r.moon || isMoon(viewNow()));
 const DBLROW = {2: 'Doubles', 3: 'Triples', 5: 'Goes up fivefold', 10: 'Goes up tenfold'};
 const DBLCOL = [['y_grow', 'Sales must grow'], ['y_ps', 'or each $1 of sales must fetch'], ['y_keep', 'and it must keep']];
 const yearsW = n => n === 1 ? 'a year' : ({2: 'two', 3: 'three', 5: 'five', 10: 'ten'}[n] || n) + ' years';
+/* a fold inside a box: one line until tapped, and it stays as the reader left it */
+const inFold = (key, dflt, name, body) => '<details class="in" data-keep="' + esc(key) + '"' + keepOpen(key, dflt) + '><summary>' + name + '</summary>' + body + '</details>';
 function doubleHTML(r) {
   const d = doubleRead(r, C, S.ui.dbl), N = d.years, sym = esc(r.sym), Y = RES.year, nf = x => x.toLocaleString('en-US');
-  let h = '<h5>What would a double take?' + hbs('dbl', r.sym) + '</h5><div class="rv"><span>Over</span><select data-dbl="' + sym + '" aria-label="How many years to look over" style="width:auto">' +
-    [1, 2, 3, 5, 10].map(y => '<option value="' + y + '"' + (y === N ? ' selected' : '') + '>' + (y === 1 ? '1 year' : y + ' years') + '</option>').join('') + '</select></div>';
+  let h = '<h5>What would a double take?' + hbs('dbl', r.sym) + '</h5>';
   if (!d.rows.length) return h + '<p class="note">The file has no market value for this company, so no sum can be worked.</p>';
   const two = d.rows[0];
   h += '<p class="note">For each share to double in ' + yearsW(N) + ', the whole company must come to be worth <b>' + money(two.worth) + '</b>: twice today\'s ' + money(r.cap) +
     (d.dil == null ? '. The file does not say how fast its share count grows, so new shares are not counted.' : Math.abs(d.dil) < 0.0005 ? '.' : d.dil > 0 ? ', and more on top, because it has been adding ' + pct(d.dil) + ' to its share count each year.' : ', less what each share gains as it buys back ' + pct(-d.dil) + ' of its shares each year.') + '</p>';
   if (d.noSales) return h + '<p class="note">' + (r.rev > 0 ? 'Its sales, ' + money(r.rev) + ' a year, are' : 'It has no sales to speak of, which is') + ' too little to hang a sum on. Its worth lies in what it may sell one day, and no file can weigh that.</p>';
+  /* the answer in a line; the sums are one tap further */
+  h += '<p class="note">Sales alone would have to grow <b>' + pct(two.grow) + ' a year</b>. ' + (d.pace == null ? 'The file has no sales growth for it, so its own pace is not known.' : 'Its own pace is ' + (d.pace < 0 ? 'a fall of ' + pct(-d.pace) : pct(d.pace)) + ' a year. ' +
+    (d.covered ? '<b>At that pace the share would double with nothing more asked of the market.</b>' : 'At that pace, a double needs the market to pay <b>' + two.psx.toFixed(1) + ' times</b> what it pays today for each dollar of sales.')) + '</p>';
   const cell = (i, t) => '<div class="f"><span class="lab">' + tipFor(r, DBLCOL[i][0], DBLCOL[i][1]) + ': </span><span class="fig">' + t + '</span></div>';
-  h += '<div class="ladw"><div class="lad h c3"><span>The share</span>' + DBLCOL.map(c => '<span>' + tipFor(r, c[0], c[1]) + '</span>').join('') + '</div>';
+  let b = '<div class="rv"><span>Over</span><select data-dbl="' + sym + '" aria-label="How many years to look over" style="width:auto">' +
+    [1, 2, 3, 5, 10].map(y => '<option value="' + y + '"' + (y === N ? ' selected' : '') + '>' + (y === 1 ? '1 year' : y + ' years') + '</option>').join('') + '</select></div>';
+  b += '<div class="ladw"><div class="lad h c3"><span>The share</span>' + DBLCOL.map(c => '<span>' + tipFor(r, c[0], c[1]) + '</span>').join('') + '</div>';
   d.rows.forEach(x => { const over = x.keep == null ? '' : x.keep > 1 ? ' <small>more than every dollar of sales</small>' : r.gm != null && x.keep > r.gm ? ' <small>more than its gross margin</small>' : '';
-    h += '<div class="lad c3" data-dblrow="' + x.k + '"><div class="n"><span class="p">' + x.k + '×</span>' + DBLROW[x.k] + '<i>the company worth ' + money(x.worth) + '</i></div>' +
+    b += '<div class="lad c3" data-dblrow="' + x.k + '"><div class="n"><span class="p">' + x.k + '×</span>' + DBLROW[x.k] + '<i>the company worth ' + money(x.worth) + '</i></div>' +
       cell(0, pct(x.grow) + ' a year') + cell(1, x.ps == null ? 'no pace in the file' : price(x.ps) + ' <small>' + (x.psx >= 10 ? Math.round(x.psx) : x.psx.toFixed(1)) + ' times today\'s</small>') + cell(2, x.keep == null ? 'no pace in the file' : pct(x.keep) + ' of sales' + over) + '</div>'; });
-  h += '</div><p class="note">Today the market pays <b>' + price(d.ps) + '</b> for each dollar of its yearly sales' + (d.keeps == null ? '' : d.keeps >= 0 ? ', and it keeps ' + pct(d.keeps) + ' of its sales as profit' : ', and it loses ' + pct(-d.keeps) + ' of its sales') + '. ' +
-    (d.pace == null ? 'The file has no sales growth for it, so its own pace is not known.' : 'Its own pace: sales ' + (d.pace < 0 ? 'shrinking ' : 'growing ') + pct(Math.abs(d.pace)) + ' a year' + (r.revg != null && r.revgn != null ? ', the lower of the past year\'s ' + pct(r.revg) + ' and the ' + pct(r.revgn) + ' expected next year' : r.revgn != null ? ', as expected next year' : ', as over the past year') + (d.pace >= C.ms_pace_cap ? ', held to ' + pct(C.ms_pace_cap) + ' because almost no company keeps up more for years' : '') + '. ' +
-      (d.covered ? '<b>At that pace the share would double with nothing more asked of the market.</b>' : 'At that pace, a double needs the market to pay <b>' + two.psx.toFixed(1) + ' times</b> what it pays today for each dollar of sales.')) + ' "It must keep" is the share of sales left as profit that would make the new price ' + C.ms_pe + ' times a year\'s profit.</p>';
-  if (d.half != null) h += '<p class="note"><b>And the other way.</b> If the market came to pay half as much for each dollar of sales, the share would stand at ' + (d.half >= 1 ? d.half.toFixed(1) + ' times today\'s price' : pct(d.half) + ' of today\'s price') + ' in ' + yearsW(N) + ', at its own pace.</p>';
-  h += '<p class="note">' + (Y && Y.n ? 'Over the past year ' + nf(Y.up) + ' shares in ' + (DATA.meta.example ? 'the example' : 'your file') + ' doubled and ' + nf(Y.down) + ' lost half or more. ' : '') + 'Each figure says what would have to be true. None is a forecast, and none is a price to aim at.</p>';
-  return h;
+  b += '</div><p class="note">Today the market pays <b>' + price(d.ps) + '</b> for each dollar of its yearly sales' + (d.keeps == null ? '' : d.keeps >= 0 ? ', and it keeps ' + pct(d.keeps) + ' of its sales as profit' : ', and it loses ' + pct(-d.keeps) + ' of its sales') + '. ' +
+    (d.pace == null ? 'The file has no sales growth for it, so its own pace is not known.' : 'Its own pace: sales ' + (d.pace < 0 ? 'shrinking ' : 'growing ') + pct(Math.abs(d.pace)) + ' a year' + (r.revg != null && r.revgn != null ? ', the lower of the past year\'s ' + pct(r.revg) + ' and the ' + pct(r.revgn) + ' expected next year' : r.revgn != null ? ', as expected next year' : ', as over the past year') + (d.pace >= C.ms_pace_cap ? ', held to ' + pct(C.ms_pace_cap) + ' because almost no company keeps up more for years' : '') + '.') +
+    ' "It must keep" is the share of sales left as profit that would make the new price ' + C.ms_pe + ' times a year\'s profit.</p>';
+  b += '<p class="note"><b>In profit.</b> For the doubled company to be worth ' + C.ms_pe + ' times a year\'s profit, it would have to earn <b>' + money(two.profit) + '</b> a year.' + (r.ni == null ? '' : r.ni > 0 ? ' Over the past twelve months it earned ' + money(r.ni) + '.' : ' Over the past twelve months it lost ' + money(-r.ni) + '.') + '</p>';
+  if (d.more) b += '<p class="note"><b>With more shares.</b> A company short of cash sells new shares. If it ended the ' + yearsW(N).replace(/^a /, '') + ' with half as many shares again as today, each share would double only if the company came to be worth ' + money(d.more.worth) + ', three times today\'s' + (d.more.grow != null ? ': sales growth of ' + pct(d.more.grow) + ' a year, if that had to do it alone' : '') + '.</p>';
+  if (d.half != null) b += '<p class="note"><b>And the other way.</b> If the market came to pay half as much for each dollar of sales, the share would stand at ' + (d.half >= 1 ? d.half.toFixed(1) + ' times today\'s price' : pct(d.half) + ' of today\'s price') + ' in ' + yearsW(N) + ', at its own pace.</p>';
+  b += '<p class="note">' + (Y && Y.n ? 'Over the past year ' + nf(Y.up) + ' shares in ' + (DATA.meta.example ? 'the example' : 'your file') + ' doubled and ' + nf(Y.down) + ' lost half or more. ' : '') + 'Each figure says what would have to be true. None is a forecast, and none is a price to aim at.</p>';
+  return h + inFold('msd:' + r.sym, false, 'The sums: a double, a triple, fivefold and tenfold', b);
 }
-function moonBox(r) {
+/* For a company that came onto the moonshot list since the reader's previous file: has it reported results in
+   between? The playbook asks "why did we discover it today?", because a company often joins for a mechanical reason:
+   its price crossed a mark, or its trading did. Null unless two files, read under the same rules, can be compared. */
+function joinedSince(r) {
+  const H = S.hist; if (DATA.meta.example || !H || !H.prev || !H.cur || H.cur.date !== DATA.meta.date || !H.prev.m || !H.prev.m.moon || !H.cur.m.moon) return null;
+  if (!(H.prev.can && H.prev.can.moon && H.prev.mv === MOON_V)) return null;
+  if (H.prev.m.moon.includes(r.sym) || !H.cur.m.moon.includes(r.sym)) return null;
+  return {since: H.prev.date, out: r.lastearn || null, results: r.lastearn ? r.lastearn > H.prev.date : null};
+}
+const joinedWords = J => J.results === true ? '<b>It has reported results since then</b>, on ' + day(J.out) + ': read them first.' : J.results === false ? '<b>It has reported no results since then.</b> It came in on its price, its trading or a forecast: the file holds nothing new about the business.' : 'The file does not say when it last reported results.';
+function moonBox(r, lead) {
   if (!moonShown(r)) return '';
   const sym = esc(r.sym), key = 'ms:' + r.sym, M = r.ms, T = M.t, mark = v => v === true ? '✓' : v === false ? '✗' : '?', TK = ['size', 'trade', 'last', 'shares', 'sales'];
-  const stopped = M_WAYS.filter(k => M.w[k] === true && !M.on.includes(k)), bad = TK.filter(k => T[k] !== true), d2 = doubleRead(r, C, S.ui.dbl).rows[0];
-  const gist = [M.on.length ? M.on.map(k => MW[k][1]).join(' · ') : 'By none of the five ways'];
+  const stopped = M_WAYS.filter(k => M.w[k] === true && !M.on.includes(k)), bad = TK.filter(k => T[k] !== true), d2 = doubleRead(r, C, S.ui.dbl).rows[0], st = stressRead(r, C), J = joinedSince(r);
+  const ways = ks => '<div class="trgw"><div class="kv w">' + ks.map(k => '<span>' + tipFor(r, 'w_' + k, MW[k][1]) + esc(MWL[k][0](r)) + '</span><b>' + mark(M.w[k]) + '</b><i>' + esc(MWL[k][1]()) + '</i>').join('') + '</div></div>';
+  const gist = [M.on.length ? M.on.map(k => MW[k][1]).join(' · ') : 'By none of the six ways'];
   if (d2 && d2.grow != null) gist.push('a double asks sales growth of ' + pct(d2.grow) + ' a year');
-  let h = '<details class="dbox fold" data-moon="' + sym + '" data-keep="' + esc(key) + '"' + keepOpen(key, isMoon(viewNow())) + '><summary>Is it a moonshot?' + hb('moonbox') + '<span style="margin-left:6px;font:400 13px var(--body);color:var(--fg2)">' + esc(gist.join(' · ')) + '</span></summary>';
+  let h = '<details class="dbox fold" data-moon="' + sym + '" data-keep="' + esc(key) + '"' + keepOpen(key, !!lead) + '><summary>Is it a moonshot?' + hb('moonbox') + '<span class="gist">' + esc(gist.join(' · ')) + '</span></summary>';
   if (OLDER && !RES.can.ways) h += '<p class="note"><span class="pill warn">Load your file again</span> The copy of your file that this browser kept is from before Prism read some of the figures these ways need. Until you do, a way it cannot judge shows a question mark.</p>';
-  h += '<p class="note">' + (M.on.length ? 'It comes in ' + (M.on.length === 1 ? 'one way' : M.on.length + ' ways') + ': ' + M.on.map(k => '<b>' + MW[k][1].toLowerCase() + '</b>').join(', ') + '.'
-    : stopped.length ? 'It has the marks of <b>' + MW[stopped[0]][1].toLowerCase() + '</b>, but it fails a test that every moonshot must pass: ' + bad.map(k => MT[k][0].toLowerCase()).join(', ') + '.' : 'It comes in by none of the five ways.') + ' Most companies like this disappoint. Tap a name for what it means.</p>';
-  h += '<h5>Can it last?</h5><div class="trgw"><div class="kv w">' + TK.map(k => '<span>' + tipFor(r, 'k_' + k, MT[k][0]) + esc(MT[k][1](r)) + '</span><b>' + mark(T[k]) + '</b><i>' + esc(MT[k][2]()) + '</i>').join('') + '</div></div>';
-  if (M.on.includes('bet') && bad.length) h += '<p class="note">A funded long shot is let off the tests of sales and of new shares: it needs no sales yet, and may add up to ' + pct(C.ms_dil_bet) + ' to its share count in a year.</p>';
-  h += '<h5>Five ways in</h5><div class="trgw"><div class="kv w">' + M_WAYS.map(k => '<span>' + tipFor(r, 'w_' + k, MW[k][1]) + esc(MWL[k][0](r)) + '</span><b>' + mark(M.w[k]) + '</b><i>' + esc(MWL[k][1]()) + '</i>').join('') + '</div></div>';
-  M.on.forEach(k => { h += '<p class="note"><b>' + MW[k][1] + '. First check:</b> ' + MW[k][2] + ' <b>Wrong if:</b> ' + MW[k][3] + '</p>'; });
+  /* why it is here: the ways it comes in by, and for each the first thing to check and what would make it wrong */
+  if (M.on.length) {
+    h += '<p class="note">It comes in ' + (M.on.length === 1 ? 'one way' : M.on.length + ' ways') + ': ' + M.on.map(k => '<b>' + MW[k][1].toLowerCase() + '</b>').join(', ') + '. Most companies like this disappoint. Tap a name for what it means.</p>';
+    h += '<h5>Why it is here</h5>' + ways(M.on);
+    M.on.forEach(k => { h += '<p class="note">' + (M.on.length > 1 ? '<b>' + MW[k][1] + '.</b> ' : '') + '<b>First check:</b> ' + MW[k][2] + ' <b>Wrong if:</b> ' + MW[k][3] + '</p>'; });
+  } else h += '<p class="note">' + (stopped.length ? 'It has the marks of <b>' + MW[stopped[0]][1].toLowerCase() + '</b>, but it fails a test that every moonshot must pass: ' + bad.map(k => MT[k][0].toLowerCase()).join(', ') + '.' : 'It comes in by none of the six ways.') + ' Tap a name for what it means.</p><h5>Six ways in</h5>' + ways(M_WAYS);
+  if (J) h += '<p class="note">' + tag('new', 'w_new', 'New', r) + ' It was not on the moonshot list in your file of ' + day(J.since) + '. ' + joinedWords(J) + '</p>';
   if (M.event) h += '<p class="note">' + tag('warn', 'w_event', 'One-event risk', r) + ' ' + esc(r.industry) + ' prices often turn on a single trial result or a regulator\'s decision. No file can weigh an event like that.</p>';
+  /* can it last: the answer in a line, the tests one tap further (open when one is not passed) */
+  h += '<h5>Can it last?</h5><p class="note">' + (!bad.length ? 'It passes the four tests every moonshot must pass, and has the sales a growth figure needs.' : 'It does not pass: <b>' + bad.map(k => MT[k][0].toLowerCase()).join(', ') + '</b>.' +
+    (M.on.includes('bet') ? ' A funded long shot is let off the tests of sales and of new shares: it needs no sales yet, and may add up to ' + pct(C.ms_dil_bet) + ' to its share count in a year.' : '')) + (st ? '' : ' ' + esc(capFirst(MT.last[1](r).slice(2))) + '.') + '</p>';
+  if (st) h += '<p class="note">It spends ' + money(st.burn) + ' a year more than it takes in. ' + tipFor(r, 'k_worse', 'If things go worse') + ': its cash lasts ' + yrsW(st.y1) + ' years at today\'s spending, ' + yrsW(st.y15) + ' at one and a half times that, ' + yrsW(st.y2) + ' at twice.' + (st.add != null ? ' Raising ' + C.ms_runway + ' more years of today\'s spending would add about ' + pct(st.add) + ' to its share count at today\'s price.' : '') + '</p>';
+  h += inFold('mst:' + r.sym, bad.length > 0, 'The four tests and the sales, with its figures', '<div class="trgw"><div class="kv w">' + TK.map(k => '<span>' + tipFor(r, 'k_' + k, MT[k][0]) + esc(MT[k][1](r)) + '</span><b>' + mark(T[k]) + '</b><i>' + esc(MT[k][2]()) + '</i>').join('') + '</div></div>');
   h += doubleHTML(r);
-  h += '<p class="note">What a file cannot see is the story: what the company sells, who it is up against, what could transform it, and whether it is still the same business. <b>Take it to a chat</b>, at the top, carries those questions. No mark here has been tested, and nothing is added up into a score.</p>';
+  if (M.on.length) h += inFold('msw:' + r.sym, false, 'The other ways in, and why it is not on them', ways(M_WAYS.filter(k => !M.on.includes(k))));
+  h += '<p class="note">What a file cannot see is the story: why the company needs to exist, who it is up against, what could transform it, and whether it is still the same business. <b>Take it to a chat</b>, at the top, carries those questions. No mark here has been tested, and nothing is added up into a score.</p>';
   return h + '</details>';
 }
 /* After the years are changed: the box is drawn again wherever it is on show, and nothing else, so that a verdict
@@ -3472,7 +3616,8 @@ function moonBox(r) {
 function moonPatch() {
   hideHelp();
   document.querySelectorAll('details[data-moon]').forEach(box => { const r = BY[box.dataset.moon]; if (!r) return;
-    const tmp = document.createElement('div'); tmp.innerHTML = moonBox(r); const nb = tmp.firstElementChild; if (!nb) return;
+    /* drawn as it was drawn: a box that is open because its list is on show must not be taken for one the reader opened */
+    const tmp = document.createElement('div'); tmp.innerHTML = moonBox(r, box.dataset.dflt === '1'); const nb = tmp.firstElementChild; if (!nb) return;
     nb.open = box.open; box.replaceWith(nb); });
   document.querySelectorAll('textarea[data-brief]').forEach(ta => { const r = BY[ta.dataset.brief]; if (r) ta.value = chatBrief(r); });
 }
@@ -3491,7 +3636,8 @@ function chatBrief(r) {
   const lv = r.ndlev != null ? r.ndlev : r.lev, payShare = r.sbc != null && r.fcf > 0 ? Math.abs(r.sbc) / r.fcf : null;
   if (DATA.meta.example) L.push('(A made-up company from the example in Prism. It does not exist: load your own file for a real one.)', '');
   L.push('I am researching ' + (r.name || r.sym) + ' (' + r.sym + (r.industry ? '; industry: ' + r.industry : '') + (r.country && r.flags.includes('foreign') ? '; based in ' + r.country : '') + '). It is worth ' + money(r.cap) + ' on the market, at ' + price(r.price) + ' a share.');
-  L.push('Below is what my stock screener found. Its figures come from one data file dated ' + day(DATA.meta.date) + ', and cover the past twelve months unless I say otherwise. Start from them, check them against the company\'s own reports, and tell me where they are wrong or out of date.');
+  L.push('', 'Please do a deep dive on it. Two questions matter most to me: why does this company need to exist, and why could it be compelling to own? They are set out at the end, with the questions my own figures raise.');
+  L.push('', 'First, what my stock screener found. Its figures come from one data file dated ' + day(DATA.meta.date) + ', and cover the past twelve months unless I say otherwise. Start from them, check them against the company\'s own reports, and tell me where they are wrong or out of date.');
   /* the business: the six tests, with the company's figures and the pass marks */
   if (T) { sec('THE BUSINESS ITSELF, PRICE LEFT OUT: ' + r.a.yes + ' of 6 tests passed' + (graded ? ' (the tests for a bank or an insurer)' : ''));
     li(graded ? 'Return on its owners\' money: ' + P(r.roe5) + ' a year over five years, ' + P(r.roe) + ' now. Pass marks: ' + pct(C.a_roe5) + ' and ' + pct(C.a_roe) + '. ' + says(T.returns)
@@ -3552,9 +3698,12 @@ function chatBrief(r) {
   if (r.moon) { const d = doubleRead(r, C, S.ui.dbl), two = d.rows[0];
     sec('AS A LONG SHOT (I am looking for a share that could multiply)');
     li('My screener lists it ' + (r.ms.on.length === 1 ? 'one way' : r.ms.on.length + ' ways') + ': ' + r.ms.on.map(k => MW[k][1].toLowerCase() + ' (' + MLINE[k](r).replace(/ · /g, '; ').replace(/^./, c => c.toLowerCase()) + ')').join('; ') + '.');
-    li(lastShort(r) + '. Its share count ' + (r.sh == null ? 'is not in my file' : (r.sh < 0 ? 'fell ' : 'grew ') + pct(Math.abs(r.sh)) + ' over the past year') + '.');
+    { const w = stressRead(r, C), J = joinedSince(r);
+      li((w ? 'It spends ' + money(w.burn) + ' a year more than it takes in and holds ' + money(r.cash) + ' in cash: ' + yrsW(w.y1) + ' years at that rate, ' + yrsW(w.y2) + ' at twice the spending' : lastShort(r)) + '. Its share count ' + (r.sh == null ? 'is not in my file' : (r.sh < 0 ? 'fell ' : 'grew ') + pct(Math.abs(r.sh)) + ' over the past year') + '.');
+      if (J) li('It is new on this list since my file of ' + day(J.since) + (J.results === true ? ', and it has reported results since then, on ' + day(J.out) + '.' : J.results === false ? '. It has reported no results since then, so it came in on its price, its trading or a forecast.' : '.')); }
+    if (two) li('For each share to double in ' + yearsW(d.years) + ', the whole company must be worth ' + money(two.worth) + ', against ' + money(r.cap) + ' today. At ' + C.ms_pe + ' times a year\'s profit that means earning ' + money(two.profit) + ' a year' + (r.ni == null ? '' : r.ni > 0 ? '; it earned ' + money(r.ni) + ' over the past twelve months' : '; it lost ' + money(-r.ni) + ' over the past twelve months') + '.' + (d.more ? ' With half as many shares again, it must be worth ' + money(d.more.worth) + '.' : ''));
     if (two && two.grow != null) li('For the share to double in ' + yearsW(d.years) + ', sales alone would have to grow ' + pct(two.grow) + ' a year, with the market paying what it pays today for each dollar of sales (' + price(d.ps) + ').' + (d.pace != null ? ' Its own pace is ' + pct(d.pace) + ' a year' + (d.covered ? ', which would be enough.' : ', so the market would have to pay ' + two.psx.toFixed(1) + ' times as much.') : ''));
-    else if (two) li('It has too few sales for a sum on sales. For each share to double in ' + yearsW(d.years) + ' the whole company must be worth ' + money(two.worth) + ', against ' + money(r.cap) + ' today.');
+    else if (two) li('It has too few sales for a sum on sales.');
     if (r.ms.event) li('It is in an industry where prices often turn on a single event.'); }
   { const days = pt && pt.x ? daysBetween(DATA.meta.date, pt.x) : null, x = pt ? putSums(pt.k, pt.p, days, pt.n || 1) : null;
     if (x) { if (!desk) sec('A PUT I AM WEIGHING'); li('A put I am weighing: strike ' + price(pt.k) + ', premium ' + price(pt.p) + ' a share, expiring ' + day(pt.x) + ' (' + days + ' days). It pays ' + pct(x.cycle) + ' on the cash set aside, and breaks even at ' + price(x.even) + '.'); } }
@@ -3598,33 +3747,40 @@ function chatBrief(r) {
   if (bank) Q('How do its bad loans, its deposits and its reserves stand, and how did it come through the last hard stretch for its kind of business?');
   else if (r.netcash != null && r.netcash < 0 && lv != null && lv > 2) Q('After its cash it owes ' + lv.toFixed(1) + ' times its EBITDA. When does that debt fall due, and at what rates?');
   if (r.cyc) Q('It is in a cyclical industry. Where in the cycle is it now, and what did a bad year look like for it?');
-  /* a long shot is asked seven questions of its own in place of the usual four: they come from the handbook's six
-     things to settle before a company is worth a place, and its two checks that need a reader */
-  const ask = r.moon ? first.slice(0, 4).concat([
-    'Why does this company need to exist? What do customers pay it to solve, and what would they do without it?',
-    'Why is it hard to displace? Name its three closest listed rivals and anything that could replace what it sells, and set it beside them: customers won, what each sale earns, and funding.',
-    'What could transform it within three years: a product, an approval, a contract, a change in prices? What dated evidence is there in its own filings: orders in hand with their amounts, binding commitments, customers paying in production and not on trial? Keep orders apart from sales, grants apart from sales, and growth it bought apart from its own.',
-    'What must be true for the share to double, and for it to go up fivefold? Work it through sales, the profit kept on them, what the market pays for them, and new shares. Give a bad case as well as a good one.',
-    'What event could move the price within a year, and how sure is its date?',
-    'Can it last until then? How long does its cash hold out, what must it raise, and on what terms did it last raise money? Who runs it, and what do they own?',
-    'Is it still the business these figures describe? Has it merged, sold its main business, combined its shares or changed hands in the past year, or is any of that pending?'])
-    : first.slice(0, 6).concat([
-    'What does it sell, and to whom? How do its sales split by product and by customer, and does any one of them make up a large part?',
-    'Who are its real competitors, how does it stand against them, and is anything new threatening to replace what it sells?',
-    'Who runs it, and for how long? What have they done with its cash (acquisitions, buybacks, dividends), and how are they paid?',
-    'What would have to go right for an owner to do well from here, and what would break it?']);
-  sec('WHAT MY SCREENER CANNOT TELL ME'); ask.forEach((t, i) => L.push((i + 1) + '. ' + t));
-  L.push('', 'How I would like you to answer: take the questions in order and keep each answer short. I will ask for more where I want it. Give a source for each fact, the company\'s own reports first. Say plainly what you could not check. Keep facts apart from your own judgement.');
+  /* The owner's own question of a stock (2026-12-29): "Do a deep dive on it. Why does the company need to exist? And
+     why is it compelling for us?" So the brief asks those two first, of every company, in the words of the playbook he
+     brought: who pays and what breaks tomorrow, what a customer would use instead, who keeps the profit; then what
+     changed, who it is up against, what must be true, who runs it, and what would show the case right or wrong. A
+     long shot is asked more under each: dated evidence, a double and a fivefold, whether it can last, whether it is
+     still the same business. The questions the file points at come last, four at most. */
+  const ms = !!r.moon, burns = ms && !(r.fcf > 0);     /* burns: a long shot that does not earn its own cash; only that one is asked whether it can last */
+  const exist = [
+    'Who pays this company, and for what? If it closed tomorrow, what would its customers lose?',
+    'What would those customers use instead: a rival, doing it themselves, an older way, or going without? What would switching cost them, and how long would it take? What could change that within two years? Is there evidence of customers leaving, or of new ones arriving?',
+    'Who keeps the profit from what it does: the company, its suppliers, its customers or its rivals? Is the market it serves large enough to matter?',
+    'Which of these fits the evidence best: its customers could not easily do without it; that is becoming true; it is not shown yet; or it could be replaced? Give the evidence, and the strongest fact against your answer.'];
+  const caseFor = [
+    'What has changed, in the company or around it, and why might the market be slow to see it or wrong about it?' + (ms ? ' What dated evidence is there in its own filings: orders in hand with their amounts, binding commitments, customers paying in production and not on trial? Keep orders apart from sales, grants apart from sales, and growth it bought apart from its own.' : ''),
+    'Name its three closest listed rivals, and anything private, foreign or done in-house that competes with it. Set it beside them: customers won, what each sale earns, and funding. Is a rival, or a supplier that all of them need, the better business?',
+    (ms ? 'What must be true for the share to double, and for it to go up fivefold? Work it through sales, the profit kept on them, what the market pays for them, and the share count: for a bad case, a likely one and a good one, and once more with half as many shares again.'
+      : 'What must be true for an owner to do well from here? Work it through sales, the profit kept on them, what the market pays for them, and the share count: for a bad case, a likely one and a good one.'),
+    'Who runs it, and for how long? What have they promised, and what have they delivered? What have they done with its cash (acquisitions, buybacks, dividends), what do they own, and how are they paid?' + (burns ? ' Can it last: how long does its cash hold out, what must it raise, and on what terms did it last raise money?' : ''),
+    'What dated event or figure, within a year, would show this case to be right, and what would show it to be wrong? How sure are the dates?' + (ms ? ' And is it still the business these figures describe: has it merged, sold its main business, combined its shares or changed hands in the past year, or is any of that pending?' : '')];
+  const mine = first.slice(0, 4); let no = 0; const num = t => L.push(++no + '. ' + t);
+  sec('WHY DOES THIS COMPANY NEED TO EXIST?'); exist.forEach(num);
+  sec('WHY COULD IT BE COMPELLING, AND WHAT WOULD MAKE THAT WRONG?'); caseFor.forEach(num);
+  if (mine.length) { sec('WHAT MY FILE POINTS AT'); mine.forEach(num); }
+  L.push('', 'How I would like you to answer: take the questions in order and keep each answer short. I will ask for more where I want it. Give a source and a date for each fact, the company\'s own reports first. Say plainly what you could not check. Keep facts apart from your own judgement, and tell me what my screener could not have seen.');
   return L.join('\n');
 }
 /* The box that holds the brief: closed until tapped, right under the line that offers a Deeper dive, because the two
    are the two ways on from what a file can say. */
 function chatBox(r) {
   const sym = esc(r.sym), key = 'chat:' + r.sym;
-  return '<details class="dbox fold" data-chat="' + sym + '" data-keep="' + esc(key) + '"' + keepOpen(key, false) + '><summary>Take it to a chat' + hb('chat') + '<span style="margin-left:6px;font:400 13px var(--body);color:var(--fg2)">A brief to paste into ChatGPT, Claude or another AI chat</span></summary>' +
-    '<p class="note">This is as far as a file can take you. Below is what Prism found about ' + sym + ', with the questions it cannot answer, as one block of text. Paste it into an AI chat and dig on from there.</p>' +
-    '<textarea readonly rows="12" spellcheck="false" data-brief="' + sym + '" aria-label="A brief on ' + sym + ' for an AI chat" style="font:12.5px/1.5 var(--mono)">' + esc(chatBrief(r)) + '</textarea>' +
+  return '<details class="dbox fold" data-chat="' + sym + '" data-keep="' + esc(key) + '"' + keepOpen(key, false) + '><summary>Take it to a chat' + hb('chat') + '<span class="gist">A deep dive to paste into ChatGPT, Claude or another AI chat</span></summary>' +
+    '<p class="note">This is as far as a file can take you. The brief below asks a chat for a deep dive on ' + sym + ' around two questions: <b>why does this company need to exist</b>, and <b>why could it be compelling</b>, with what would make that wrong. It hands over what Prism found, and the questions your file points at.</p>' +
     '<div class="row"><button type="button" class="btn sm primary" data-briefcopy="' + sym + '">Copy the brief</button><button type="button" class="btn sm" data-briefsave="' + sym + '">Save it as a file</button><span class="note" data-briefmsg aria-live="polite"></span></div>' +
+    '<textarea readonly rows="12" spellcheck="false" data-brief="' + sym + '" aria-label="A brief on ' + sym + ' for an AI chat" style="font:12.5px/1.5 var(--mono)">' + esc(chatBrief(r)) + '</textarea>' +
     '<p class="note">It holds this company\'s figures from your file, and any prices of your own. Your verdict and your notes are left out. A chat can be wrong, and nothing checks what it says: ask it for its sources. Write what you conclude in your verdict, lower down.</p></details>';
 }
 /* After the reader types a price of their own: only that company's price box is drawn again, wherever it is on show
@@ -3817,12 +3973,16 @@ function drawResearch() {
 }
 /* The A-list box in a row's detail: the six tests with the company's own figures, the reader's own choice, whether the
    price is low, the dividend, and the facts a put seller looks at. */
-function aBox(r) {
+function aBox(r, lead) {
   const T = r.a ? r.a.t : null, mark = v => v === true ? '✓' : v === false ? '✗' : '?', lv = r.ndlev != null ? r.ndlev : r.lev;
   /* a line: the name of what is tested, which opens its own note; the company's figure; the answer; the pass mark */
   const kv = (a, words) => '<div class="kv w">' + a.map(x => '<span>' + tipFor(r, x[0], x[1]) + esc(x[2]) + '</span><b>' + (words ? (x[3] == null ? '?' : words[x[3] ? 0 : 1]) : mark(x[3])) + '</b><i>' + esc(x[4]) + '</i>').join('') + '</div>';
   const head = r.pin === 'in' ? '<span class="pill good">On your A-list</span>' : r.pin === 'out' ? '<span class="pill mute">Taken off by you</span>' : r.grade === 'A' ? '<span class="pill good">A-list</span>' : r.a ? '<span class="pill mute">' + r.a.yes + ' of 6</span>' : '<span class="pill mute">Not graded</span>';
-  let h = '<div class="dbox"><h4>' + head + 'Is it an A-class business?</h4>';
+  const key = 'a:' + r.sym, gist = [];
+  if (r.a && r.a.yes < 6) { const miss = r.a.no.concat(r.a.unk); if (miss.length <= 3) gist.push((r.a.no.length ? 'misses ' : 'unknown: ') + miss.map(k => atName(r, k)).join(', ')); }
+  if (r.onSale) gist.push(r.alist ? 'on sale' : 'price low on ' + r.sale.n + ' of 3 counts');
+  if (r.slipping === 'slipping') gist.push('slipping'); else if (r.alist && r.slipping === 'steady') gist.push('holding up'); else if (r.alist && r.slipping === 'one') gist.push('one weak spot');
+  let h = '<details class="dbox fold" data-abox="' + esc(r.sym) + '" data-keep="' + esc(key) + '"' + keepOpen(key, !!lead) + '><summary>Is it an A-class business? ' + head + '<span class="gist">' + esc(gist.join(' · ')) + '</span></summary>';
   const TAP = ' Tap a name for what it means.', fig = x => x == null ? 'no figure in the file' : pct(x);
   if (T && r.a.lender) h += '<p class="note">Six tests of a bank or an insurer. The price plays no part.' + TAP + '</p>' + kv([
     ['a_returns', 'Return on its owners\' money', ': ' + fig(r.roe5) + ' over five years, ' + fig(r.roe) + ' now', T.returns, 'needs ' + pct(C.a_roe5) + ' and ' + pct(C.a_roe)],
@@ -3862,10 +4022,10 @@ function aBox(r) {
     if (r.ret1w != null) a.push((r.ret1w < 0 ? 'down ' : 'up ') + pct(Math.abs(r.ret1w)) + ' this week');
     if (r.opt) a.push(/^n/i.test(r.opt) ? 'no listed options' : 'options are listed');
     if (a.length) h += '<p class="note"><b>For selling puts:</b> ' + esc(a.join('; ')) + '. Option prices are not in the file.</p>'; }
-  return h + '</div>';
+  return h + '</details>';
 }
 function rowHTML(r) {
-  return '<tr class="main" data-sym="' + esc(r.sym) + '"><td class="c-co"><div class="s"><button type="button" class="symb" aria-expanded="' + (OPEN === r.sym) + '" title="Show how ' + esc(r.sym) + ' answered each question">' + esc(r.sym) + '</button>' + (NEW.has(r.sym) ? ' ' + tag('new', 't_new', 'New', r) : '') + '</div><div class="m">' + esc(r.name || '') + '</div><div class="m i">' + esc(r.industry || '') + '</div></td>' +
+  return '<tr class="main" data-sym="' + esc(r.sym) + '"><td class="c-co"><div class="s"><button type="button" class="symb" aria-expanded="' + (OPEN === r.sym) + '" title="Show how ' + esc(r.sym) + ' answered each question">' + esc(r.sym) + '</button>' + (NEW.has(r.sym) ? ' ' + tag('new', isMoon(viewNow()) && joinedSince(r) ? 'w_new' : 't_new', 'New', r) : '') + '</div><div class="m">' + esc(r.name || '') + '</div><div class="m i">' + esc(r.industry || '') + '</div></td>' +
     '<td class="num c-size">' + money(r.cap) + '</td><td class="c-five">' + found(r) + '</td>' +
     '<td class="c-imp">' + (r.impg == null ? '–' : '<span class="lab">Price implies </span><span class="bk">' + BUCKET[r.bucket].toLowerCase() + '</span><div class="m">' + (r.impg >= 0.4 ? 'over 40%' : r.impg <= -0.15 ? 'under −15%' : pct(r.impg)) + ' a year' + (r.impgSpread > 0.1 ? ' (readings differ)' : '') + '</div>') + '</td>' +
     '<td class="num c-ceil"><span class="lab">Entry ceiling </span>' + (r.ceiling ? '<button type="button" class="lnk tip" data-h="t_ceil" data-sym="' + esc(r.sym) + '">' + price(r.ceiling) + '</button>' : tag('mute', 't_noceil', 'None: ' + noCeil(r)[0], r)) + '<div class="m">price ' + price(r.price) + (r.ceiling ? ', ' + gapWords(r) : '') + '</div></td>' +
@@ -3905,20 +4065,45 @@ function gateBox(r, k) {
   }
   return '<div class="dbox"><h4><span class="pill ' + (g === true ? 'good' : 'mute') + '">' + (g === true ? '✓ Yes' : g === false ? '✗ No' : '? Unknown') + '</span>' + GQ[k][0] + '</h4><p class="note">' + esc(s) + '</p><div class="kv">' + (k === 'S' ? '' : '<span></span><b></b><i>' + tipFor(r, 'rank', 'sector rank') + '</i>') + kv + '</div></div>';
 }
+/* The five questions, as one box: the answers, the measures behind each, why a company is kept off those lists for
+   now, and the named lists it is on. */
+function fiveBox(r, lead) {
+  if (!r.scored) return '';
+  const key = 'q5:' + r.sym, yes = GK.filter(k => r.g[k] === true), no = GK.filter(k => r.g[k] !== true), gist = [yes.length === 5 ? 'Yes to all five' : 'Yes to ' + yes.length + ' of 5'];
+  if (no.length && no.length <= 2) gist.push('not: ' + no.map(k => GQ[k][0].replace(/\?$/, '').toLowerCase()).join(', '));
+  if (r.blocks.length) gist.push('kept off for now');
+  if (r.lists.length) gist.push(LI[r.lists[0]][0] + (r.lists.length > 1 ? ' and ' + (r.lists.length - 1) + ' more' : ''));
+  let h = '<details class="dbox fold" data-five="' + esc(r.sym) + '" data-keep="' + esc(key) + '"' + keepOpen(key, !!lead) + '><summary>The five questions' + hb('five') + '<span class="gist">' + esc(gist.join(' · ')) + '</span></summary>';
+  h += '<p class="note">Is it cheap and out of favor? Five separate answers, four of them a rank against its own sector. A different test from the A-list. Tap a name for what it means.</p>';
+  if (r.blocks.length) { const B = {lev: 'debt is more than ' + C.blk_lev + ' times EBITDA', dil: 'the share count grew more than ' + pct(C.blk_dil) + ' in a year', shrink: 'sales fell more than ' + pct(C.blk_shrink), burn: 'free cash flow is negative'};
+    h += '<p class="note"><span class="pill bad">Not now</span> Kept off the five-question lists: ' + r.blocks.map(b => B[b]).join('; ') + '. This is re-tested with every file, so it means "not now", not "never".</p>'; }
+  h += '<div class="dgrid">' + GK.map(k => gateBox(r, k)).join('') + '</div>';
+  if (r.lists.length) h += '<h5>Ways in</h5>' + r.lists.map(id => '<p class="note"><b>' + LI[id][0] + '.</b> ' + LI[id][1] + ' <b>First check:</b> ' + LI[id][2] + ' <b>Wrong if:</b> ' + LI[id][3] + '</p>').join('');
+  if (r.classes > 1) h += '<p class="note">This company has ' + r.classes + ' share classes in the file. The most traded one is scored.</p>';
+  return h + '</details>';
+}
+/* ---------- a company's page ----------
+   The owner asked on 2026-12-29 for Prism to be cleaned up. A company's page had grown to eight phone screens: every
+   box Prism has, most of them open, in one order whatever list was on show. Now the page follows the list. The box
+   that answers the list's question comes first and is open. Every other box is one line, with its gist in the
+   heading, and they keep one order, so a thing is always found in the same place. What the reader opens or closes
+   stays that way (KEEP). Cautions are a line of tags under the company's name, where they are seen before anything
+   is read; each opens its note. */
+const LEAD = v => isMoon(v) ? 'moon' : AVIEW[v] ? 'a' : v === 'prem' ? 'prem' : 'q5';
+const LEADS = {moon: ['moon'], a: ['a'], prem: ['trade', 'prem', 'put'], q5: ['q5']}, BOXES = ['trade', 'moon', 'a', 'price', 'prem', 'put', 'signs', 'run', 'owners', 'stand', 'q5'];
+function cautionLine(r) {
+  const fl = r.flags.filter(f => f !== 'cyc' || !r.flags.includes('peak'));
+  return fl.length ? '<div class="row" data-cautions="' + esc(r.sym) + '" style="gap:4px"><span class="note">Check first:</span>' + fl.map(f => tag(SEVERE[f] ? 'warn' : 'mute', 'f_' + f, FL[f][0], r)).join('') + '</div>' : '';
+}
 function detailHTML(r) {
-  const v = S.verdicts[r.sym] || {};
-  let h = '<div style="display:flex;flex-direction:column;gap:10px"><div><b>' + esc(r.sym) + '</b> · ' + esc(r.name || '') + ' · ' + esc(r.sector || '') + (r.industry ? ', ' + esc(r.industry) : '') + ' · ' + money(r.cap) + ' market value · ' + price(r.price) + ' a share</div>' + diveLine(r) + chatBox(r);
-  if (!r.scored) h += '<div class="dbox"><h4><span class="pill mute">Set aside</span>' + ASIDE[r.aside] + '</h4><p class="note">' + ASIDE_WHY[r.aside] + '</p></div>' + aBox(r) + priceBox(r) + putBox(r) + signBox(r) + runBox(r) + ownBox(r) + standBox(r);
-  else {
-    h += tradeBox(r) + moonBox(r) + aBox(r) + priceBox(r) + premBox(r) + putBox(r) + signBox(r) + runBox(r) + ownBox(r) + standBox(r);
-    if (r.blocks.length) { const B = {lev: 'debt is more than ' + C.blk_lev + ' times EBITDA', dil: 'the share count grew more than ' + pct(C.blk_dil) + ' in a year', shrink: 'sales fell more than ' + pct(C.blk_shrink), burn: 'free cash flow is negative'};
-      h += '<div class="dbox"><h4><span class="pill bad">Not now</span>Kept off the five-question lists</h4><p class="note">Reason: ' + r.blocks.map(b => B[b]).join('; ') + '. This is re-tested with every file, so it means "not now", not "never".</p></div>'; }
-    h += '<div class="dgrid">' + GK.map(k => gateBox(r, k)).join('') + '</div>';
-    const fl = r.flags.filter(f => f !== 'cyc' || !r.flags.includes('peak'));
-    if (fl.length) h += '<div class="dbox"><h4>Check before trusting the numbers</h4>' + fl.map(f => '<p class="note"><span class="pill ' + (SEVERE[f] ? 'warn' : 'mute') + '">' + FL[f][0] + '</span> ' + FL[f][1] + '</p>').join('') + '</div>';
-    if (r.lists.length) h += '<div class="dbox"><h4>Ways in</h4>' + r.lists.map(id => '<p class="note"><b>' + LI[id][0] + '.</b> ' + LI[id][1] + ' <b>First check:</b> ' + LI[id][2] + ' <b>Wrong if:</b> ' + LI[id][3] + '</p>').join('') + '</div>';
-    if (r.classes > 1) h += '<p class="note">This company has ' + r.classes + ' share classes in the file. The most traded one is scored.</p>';
-  }
+  const v = S.verdicts[r.sym] || {}, lead = LEAD(viewNow()), first = LEADS[lead], small = r.aside === 'micro';
+  const box = {trade: () => tradeBox(r, lead === 'prem'), moon: () => moonBox(r, lead === 'moon'), a: () => aBox(r, lead === 'a'), price: () => priceBox(r), prem: () => premBox(r), put: () => putBox(r), signs: () => signBox(r), run: () => runBox(r), owners: () => ownBox(r), stand: () => standBox(r), q5: () => fiveBox(r, lead === 'q5')};
+  let h = '<div style="display:flex;flex-direction:column;gap:10px"><div><b>' + esc(r.sym) + '</b> · ' + esc(r.name || '') + ' · ' + esc(r.sector || '') + (r.industry ? ', ' + esc(r.industry) : '') + ' · ' + money(r.cap) + ' market value · ' + price(r.price) + ' a share</div>' + cautionLine(r) + diveLine(r) + chatBox(r);
+  /* a company Prism sets aside says so before anything else; one that is only small, and on a moonshot list, says it
+     where the five questions would be, because there the moonshot box is what the reader came for */
+  const aside = r.scored ? '' : '<div class="dbox" data-aside="' + esc(r.sym) + '"><h4><span class="pill mute">Set aside</span>' + ASIDE[r.aside] + '</h4><p class="note">' + (small ? 'Its market value is under ' + money(C.size_min) + ', the smallest size asked the five questions, so it has no sector ranks and no entry ceiling.' + (RES.can.moon ? ' The moonshot lists reach down to ' + money(C.ms_min) + '.' : '') : ASIDE_WHY[r.aside]) + '</p></div>';
+  const late = small && moonShown(r);
+  h += (late ? '' : aside) + first.concat(BOXES.filter(k => !first.includes(k))).map(k => box[k]()).join('') + (late ? aside : '');
   h += '<div class="dbox" data-vform="' + esc(r.sym) + '"><h4>Your verdict</h4><p class="note">If you sell a put to get in, choose Act, write the strike and expiry under Entry, and set Review by to the expiry date. If the shares are assigned to you, change it to Own and note any call you sell the same way.</p><div class="fields">' +
     '<label class="f">Verdict<select data-vf="v"><option value="">None</option>' + VERDICTS.map(x => '<option' + (v.v === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
     '<label class="f">Review by<input type="date" data-vf="review" value="' + esc(v.review || '') + '"></label></div>' +
@@ -3967,6 +4152,14 @@ function whyGone(id, sym) {
   if (id === 'all') return r.blocks.length ? 'blocked for now' : 'now ' + r.n5 + ' of 5';
   return '';
 }
+/* Of the companies that came onto the moonshot list since the file before: how many have reported results in between.
+   The others came in because a price, a day's trading or a forecast crossed a mark, which is no news about a business. */
+function joinedNote(syms, since) {
+  const rs = syms.map(x => BY[x]).filter(r => r && r.lastearn), yes = rs.filter(r => r.lastearn > since).length;
+  if (!rs.length) return '';
+  return (yes === rs.length ? (yes === 1 ? 'It has' : 'All have') + ' reported results since.' : !yes ? (rs.length === 1 ? 'It has reported no results since: it' : 'None has reported results since: they') + ' came in on price, trading or a forecast.'
+    : yes + ' of them ' + (yes === 1 ? 'has' : 'have') + ' reported results since; the rest came in on price, trading or a forecast.') + ' ';
+}
 /* What changed: notes on the companies the reader follows (a Watch, Act or Own verdict), then who joined and left the
    main lists since the previous file. Hidden when there is nothing to say. */
 function drawDigest() {
@@ -3993,13 +4186,13 @@ function drawDigest() {
       if (briefStale(briefOf(r), r)) a.push('a newer annual report is out than the one your research file read');
     }
     if (a.length) notes.push('<b>' + esc(x) + '</b> (' + esc(v.v) + '): ' + esc(a.join('; ')) + '.'); });
-  const groups = !two ? [] : [['sale', canA], ['put', canA], ['A', canA], ['moon', H.prev.can && H.prev.can.moon && H.prev.rv === RULES_V], ['prem', H.prev.can && H.prev.can.prem], ['all', true]].filter(g => g[1] && ch[g[0]] && (ch[g[0]].in.length || ch[g[0]].out.length)).map(g => g[0]);
+  const groups = !two ? [] : [['sale', canA], ['put', canA], ['A', canA], ['moon', H.prev.can && H.prev.can.moon && H.prev.mv === MOON_V], ['prem', H.prev.can && H.prev.can.prem], ['all', true]].filter(g => g[1] && ch[g[0]] && (ch[g[0]].in.length || ch[g[0]].out.length)).map(g => g[0]);
   const moves = groups.reduce((n, id) => n + ch[id].in.length + ch[id].out.length, 0);
   box.hidden = !notes.length && !moves; if (box.hidden) return;
   const few = (a, f) => a.slice(0, 10).map(f).join(', ') + (a.length > 10 ? ' and ' + (a.length - 10) + ' more' : '');
   $('digSum').innerHTML = (two ? 'Since your last file (' + esc(day(H.prev.date)) + ')' : 'Today') + '<span id="digHint"> · ' + [notes.length ? notes.length + (notes.length === 1 ? ' note' : ' notes') + ' on companies you follow' : '', moves ? moves + (moves === 1 ? ' change' : ' changes') + ' to the lists' : ''].filter(Boolean).join(' · ') + '</span>';
   $('digBody').innerHTML = (notes.length ? '<div><b>Companies you follow.</b></div>' + notes.map(x => '<div>' + x + '</div>').join('') : '') +
-    groups.map(id => '<div><b>' + CARDNAME[id] + '.</b> ' + (ch[id].in.length ? 'Joined: ' + esc(few(ch[id].in, x => x)) + '. ' : '') + (ch[id].out.length ? 'Left: ' + esc(few(ch[id].out, x => { const w = whyGone(id, x); return x + (w ? ' (' + w + ')' : ''); })) + '.' : '') + '</div>').join('');
+    groups.map(id => '<div><b>' + CARDNAME[id] + '.</b> ' + (ch[id].in.length ? 'Joined: ' + esc(few(ch[id].in, x => x)) + '. ' + (id === 'moon' ? joinedNote(ch[id].in, H.prev.date) : '') : '') + (ch[id].out.length ? 'Left: ' + esc(few(ch[id].out, x => { const w = whyGone(id, x); return x + (w ? ' (' + w + ')' : ''); })) + '.' : '') + '</div>').join('');
 }
 function drawCard() {
   const c = S.card, st = DATA.meta.example ? null : cardStats(c, RES.rows), sp = x => x == null ? '–' : (x > 0 ? '+' : '') + pct(x);
@@ -4057,12 +4250,12 @@ function drawHow() {
       'A file cannot show a range, so Prism says only what it can: "going sideways" when the price is within ' + pct(C.pd_drift) + ' of where it was six months ago and within ' + pct(C.pd_off) + ' of its 200-day average, "sliding" when it is down by more than both, "climbing" when it is well up. You read the chart and type the floor and the top; Prism then places each new price between them, tags a company "low in its range" when the playbook\'s three conditions hold, and says when a price falls under your floor. ' +
       'A company on the desk, or close to it, opens with a tile, "Trading and price range": the shares traded on an average day and on the day of the file, and a line for each stretch from the past year down to the day, with its low and high, where today\'s price stands between them, and the price the stretch began at. The line for the day itself is marked up or down: the change against the close of the day before, as the file gives it. A file gives a low and a high for the day and for the past year only. For a week, a month, three months and six months Prism shows the least the range can be: the lowest and the highest of the prices known to lie inside the stretch (where it began, where the shorter stretches began, the day\'s low and high, and the 20-day or 50-day average), or the year\'s own low or high when its day falls inside the stretch. A limit reads "or lower" or "or higher"; the chart has the real figure. The tile plays no part in any list. ' +
       'A second box works the sums of a put you type in: what it pays on the cash set aside, the break-even and the most it can lose. Prism has no option prices and suggests no strike. The marks come from a playbook and none is tested. These are speculative companies: a range can break, and one break can cost more than many premiums. The desk feeds no other list.</div>' +
-    '<div><b>Take it to a chat.</b> Prism has no AI. An opened company can hand itself over to one that you use: a box at the top holds a brief in plain words, with what Prism found, the company\'s figures from your file, and the questions a file cannot answer, chosen by what was found (a price that fell after results, a quarter that turned down, a profit lifted by a tax credit, heavy stock pay). You copy it and paste it into a chat. Prism sends nothing anywhere, and the brief leaves out your verdict and notes. Nothing checks what a chat says back.</div>' +
+    '<div><b>Take it to a chat.</b> Prism has no AI. An opened company can hand itself over to one that you use: a box at the top holds a brief in plain words. It asks for a deep dive around two questions, why the company needs to exist (who pays it, what they would use instead, who keeps the profit) and why it could be compelling, with what would make that wrong; it gives the company\'s figures from your file; and it adds the questions your file points at (a price that fell after results, a quarter that turned down, a profit lifted by a tax credit, heavy stock pay). You copy it and paste it into a chat. Prism sends nothing anywhere, and the brief leaves out your verdict and notes. Nothing checks what a chat says back.</div>' +
     '<div><b>Two cautions a year\'s figures hide.</b> "Profit lifted by a tax credit" is shown when the tax rate is below zero in a year of profit. "Latest quarter down" is shown when operating profit fell ' + pct(C.flag_q) + ' or more in the latest quarter while the year as a whole still looks fine. Both are cautions only: they hide no row and change no test, list or order.</div>' +
     '<div><b>Rising or falling.</b> "Falling" means the price is below its 50-day average and lower than a month ago. "Rising" means it is above its 50-day average. A cheap share that is still falling often gets cheaper.</div>' +
-    '<div><b>Moonshots.</b> Companies whose share could multiply. Every one must pass four tests first, because a share cannot multiply if the company does not last: a company Prism scores, worth at most ' + money(C.moon_max) + ', with no data warning; ' + money(C.ms_liq) + ' changing hands on an average day at ' + price(C.ms_price) + ' a share or more; more cash than debt or spare cash coming in, and cash for ' + C.ms_runway + ' years if it spends more than it takes in; and a share count growing no more than ' + pct(C.ms_dil) + ' a year. Sales must be at least ' + money(C.ms_rev) + ', since growth on less is noise. ' +
-      'Then there are five ways in. <b>Growing fast</b>: sales up ' + pct(C.ms_grow_q) + ' in the latest quarter and ' + pct(C.ms_grow_n) + ' expected next year, on a gross margin of ' + pct(C.ms_gm) + ' or more. <b>Turning the corner</b>: that gross margin, an operating margin between ' + pct(C.ms_thin_lo) + ' and ' + pct(C.ms_thin_hi) + ', and one sign that profit is arriving: operating profit up ' + pct(C.ms_profit) + ' both in the latest quarter and over the year, gross profit growing ' + Math.round(C.ms_gap * 100) + ' points faster than sales, or a first profitable year. A growth figure above ' + pct(C.ms_grow_cap) + ' counts in no way: it means next to no sales the year before, or a purchase. <b>Fallen by half, still growing</b>: ' + pct(C.ms_fall) + ' or more under the year\'s high, with sales up ' + pct(C.ms_fall_g) + ', or spare cash coming in and sales expected to grow ' + pct(C.ms_fall_n) + '. <b>Running</b>: the share up ' + pct(C.ms_run_1) + ' in a month and ' + pct(C.ms_run_3) + ' in three, with sales up ' + pct(C.ms_grow_q) + ' in the latest quarter. <b>Funded long shots</b>: losing money and spending more than they take in, with more cash than debt, cash for ' + C.ms_runway + ' years, a share count growing no more than ' + pct(C.ms_dil_bet) + ' a year, and a share that is up ' + pct(C.ms_bet_up) + ' in three months or ' + pct(C.ms_fall) + ' under its high; they need no sales. ' +
-      'A company\'s box also works out what a double would take: the sales growth that would do it alone, what each dollar of sales would have to fetch if sales grow at the company\'s own pace (the lower of the past year\'s growth and the growth expected next year, and never more than ' + pct(C.ms_pace_cap) + '), and the share of sales it would have to keep as profit for the new price to be ' + C.ms_pe + ' times a year\'s profit. New shares are counted at the past year\'s rate. These are sums of what would have to be true, not forecasts. The marks began as those of a handbook the owner brought, and none has been tested. Most companies like these disappoint: over a year, far more shares in a file lose half than double, and a file holds only the companies still listed.</div>' +
+    '<div><b>Moonshots.</b> Companies whose share could multiply. Every one must pass four tests first, because a share cannot multiply if the company does not last: a company worth ' + money(C.ms_min) + ' to ' + money(C.moon_max) + ', with no data warning (these lists reach below the smallest company asked the five questions, because a long shot is often small); ' + money(C.ms_liq) + ' changing hands on an average day at ' + price(C.ms_price) + ' a share or more; more cash than debt or spare cash coming in, and cash for ' + C.ms_runway + ' years if it spends more than it takes in; and a share count growing no more than ' + pct(C.ms_dil) + ' a year. Sales must be at least ' + money(C.ms_rev) + ', since growth on less is noise. ' +
+      'Then there are six ways in. <b>Growing fast</b>: sales up ' + pct(C.ms_grow_q) + ' in the latest quarter and ' + pct(C.ms_grow_n) + ' expected next year, on a gross margin of ' + pct(C.ms_gm) + ' or more. <b>Turning the corner</b>: that gross margin, an operating margin between ' + pct(C.ms_thin_lo) + ' and ' + pct(C.ms_thin_hi) + ', and one sign that profit is arriving: operating profit up ' + pct(C.ms_profit) + ' both in the latest quarter and over the year, gross profit growing ' + Math.round(C.ms_gap * 100) + ' points faster than sales, or a first profitable year. A growth figure above ' + pct(C.ms_grow_cap) + ' counts in no way: it means next to no sales the year before, or a purchase. <b>Fallen by half, still growing</b>: ' + pct(C.ms_fall) + ' or more under the year\'s high, with sales up ' + pct(C.ms_fall_g) + ', or spare cash coming in and sales expected to grow ' + pct(C.ms_fall_n) + '. <b>Running</b>: the share up ' + pct(C.ms_run_1) + ' in a month and ' + pct(C.ms_run_3) + ' in three, with sales up ' + pct(C.ms_grow_q) + ' in the latest quarter. <b>Funded long shots</b>: losing money and spending more than they take in, with more cash than debt, cash for ' + C.ms_runway + ' years, a share count growing no more than ' + pct(C.ms_dil_bet) + ' a year, and a share that is up ' + pct(C.ms_bet_up) + ' in three months or ' + pct(C.ms_fall) + ' under its high; they need no sales. <b>Growing quietly</b>: worth ' + money(C.ms_q_max) + ' or less, sales up ' + pct(C.ms_q_grow) + ' and profit per share up ' + pct(C.ms_q_eps) + ' over the year, an operating margin that has not narrowed, spare cash coming in, a return on capital of ' + pct(C.ms_q_roic) + ', debt after cash of at most ' + C.ms_q_lev + ' times EBITDA, a share count growing no more than ' + pct(C.ms_q_dil) + ', and ' + C.ms_q_an + ' analysts or fewer. ' +
+      'A company\'s box also works out what a double would take: the sales growth that would do it alone, what each dollar of sales would have to fetch if sales grow at the company\'s own pace (the lower of the past year\'s growth and the growth expected next year, and never more than ' + pct(C.ms_pace_cap) + '), and the share of sales it would have to keep as profit for the new price to be ' + C.ms_pe + ' times a year\'s profit. New shares are counted at the past year\'s rate, and the double is worked once more with half as many shares again. For a company that spends more than it takes in, the box says how long its cash lasts at one and a half times and at twice today\'s spending. These are sums of what would have to be true, not forecasts. The marks began as those of a handbook and a playbook the owner brought, and none has been tested. A company that is new on the list is marked, with whether it has reported results since your last file: a company often joins because its price or its trading crossed a mark, which is no news about the business. Most companies like these disappoint: over a year, far more shares in a file lose half than double, and a file holds only the companies still listed.</div>' +
     '<div><b>Scorecard.</b> With each newer file, Prism notes the companies that have joined each list and their price that day, and how far the typical large company (the middle one) moved since the file before. Later it shows how each list has done against that typical company over the same days. Nothing here has been tested against the past, so this is how the lists earn or lose your trust.</div>' +
     '<div><b>The five questions.</b> Quality, price, progress and timing are each a rank from 0 to 100 against other companies in the same sector worth ' + money(C.size_min) + ' or more. A yes needs a rank of ' + C.gate + ' or better. Quality also needs a return on capital of at least ' + pct(C.q_roic) + ', and price a free-cash-flow yield of at least ' + pct(C.v_fcf) + '. Strength is a plain test: more cash than debt, or debt of at most ' + C.s_lev + ' times EBITDA, and a share count growing no more than ' + pct(C.s_dil) + ' a year.</div>' +
     '<div><b>Near misses and named lists.</b> Under "Show" you can swap the short list for the companies that miss just one question, or for one of nine named situations that are often worth a look, such as a good business at a low price. A named list shows every company in that situation, and each row says how it answered the five questions.</div>' +
@@ -4344,7 +4537,7 @@ if (SHOW) { const v = SHOW.list;
 function showFromGuide(go) {
   /* a box inside an opened company: the part's name, the mark that finds it, and the key that keeps it open */
   const BOX = {signs: ['[data-signs]', 'sg:'], run: ['[data-run]', 'run:'], owners: ['[data-own-box]', 'own:'], stand: ['[data-stand]', 'stand:'], price: ['[data-price]', 'px:'], chat: ['[data-chat]', 'chat:'], prem: ['[data-prem]', 'pd:'], put: ['[data-putbox]', 'put:'], moon: ['[data-moon]', 'ms:'],
-    trade: ['[data-trade]', '']}[go.el];     /* the tile "Trading and price range" is always open: it has no key */
+    abox: ['[data-abox]', 'a:'], five: ['[data-five]', 'q5:'], trade: ['[data-trade]', 'tr:']}[go.el];     /* "Trading and price range" is a tile on the premium desk and a fold elsewhere */
   if (go.open === 'first') { const tr = document.querySelector('#tbl tr.main'); if (tr) { OPEN = tr.dataset.sym; if (BOX && BOX[1]) KEEP[BOX[1] + OPEN] = true; render(); } }
   const part = go.el === 'detail' ? document.querySelector('#tbl tr.detail > td') : go.el === 'vform' ? document.querySelector('#tbl tr.detail [data-vform]') : BOX ? document.querySelector('#tbl tr.detail ' + BOX[0]) : null;
   const el = part || (typeof go.el === 'string' ? $(go.el) : null);

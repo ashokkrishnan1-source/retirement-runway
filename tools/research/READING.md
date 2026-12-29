@@ -72,7 +72,7 @@ What belongs in each section:
 
 | Section | What belongs there |
 |---|---|
-| `stands` | Its own account of where it stands: its size and reach, what it claims to be good at, what it says protects it, where it says it is growing or shrinking. |
+| `stands` | Its own account of where it stands: its size and reach, what it claims to be good at, what it says protects it, where it says it is growing or shrinking. The owner's first question of any company is why it needs to exist. So give what the filing says on that: who pays the company and for what, whether a few customers make up much of its sales, what they would use instead, and what it says keeps them from switching. |
 | `rivals` | Who it names as competitors, and what it says about competing with them. Give the names. |
 | `namedBy` | What other companies' reports say about it. Begin each point with the other company's name. A report that only lists it among competitors is worth one short point; a report that says how it competes is worth more. Leave out mentions that have nothing to do with competing. |
 | `worries` | The three to five risks that matter most to this business, in plain words. Not the boilerplate every company prints. |

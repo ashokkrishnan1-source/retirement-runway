@@ -61,14 +61,25 @@ latest quarter that turned down), and the brief that an opened company prepares
 for an AI chat is held to its rules: it leaves out the reader's verdict and
 notes, asks for sources, asks for no recommendation, and is sent nowhere.
 The moonshot lists are checked on an invented company: the four tests every
-moonshot must pass, each at its mark; the five ways in, each at its marks, with
-the three signs of "turning the corner" one by one; and the sums of a double
+moonshot must pass, each at its mark; the six ways in, each at its marks, with
+the three signs of "turning the corner" one by one and the nine marks of
+"growing quietly" one by one, each at its edge; and the sums of a double
 worked by hand (what sales growth would do it alone, what a dollar of sales must
-fetch at the company's own pace, what it must keep as profit, and where the
-share would stand if the market paid half as much). Checks hold that the reading
-moves no company on or off any other list, that every line of the box has its
-note, that the box gives no odds, target or advice, and that the scorecard
-counts who doubled and who lost half.
+fetch at the company's own pace, what it must keep as profit, what it must earn
+in a year, the same double with half as many shares again, and where the
+share would stand if the market paid half as much). The size floor of the
+moonshot lists is checked a dollar either side of it, and so is how long a
+company's cash lasts at today's spending, at one and a half times that and at
+twice. Checks hold that the reading moves no company on or off any other list,
+that a company too small to be asked the five questions gets no rank and no
+entry ceiling, that a missing analyst count is a pass only in a file that counts
+analysts, that every line of the box has its note, that the box gives no odds,
+target or advice, and that the scorecard counts who doubled and who lost half.
+A company's page is checked too: which box leads on each list, the one order the
+others keep, that a box drawn open by default is not remembered as the reader's
+choice, and that the brief for a chat asks its two questions of every company
+(why it needs to exist, and the case for it with what would make that wrong)
+before the questions the file points at.
 The premium desk has its ten tests checked at each pass mark, the reading of a
 price's drift, the conditions for the low end, and the sums of a put, which must
 give the worked example of the owner's playbook to the cent. Checks hold that the

@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'prism', 'index.html'), 'utf8');
 const eng = html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
-const E = new Function(eng + '\nreturn {CONTROLS,FIELDS,VERIFIED,LENS,LISTS,MINING,normHeader,parseCSV,toNumber,toDate,mapTable,derive,strengthOf,annuity,impliedGrowth,bucketOf,laneOf,rankGroup,run,memberships,gradeOf,saleOf,moonRead,doubleRead,M_WAYS,judge,daysBetween,median,cardStep,cardStats,slipOf,slipState,crowd,changes,dividendOf,SIGNS,KINDS,KIND_OF,kindOf,signNow,signAgo,signsFor,signKeys,monthsBack,trackStep,signSeries,signCompare,readSign,signFromFile,readOwn,ownYearKey,signTally,signsRead,A_TESTS,L_TESTS,gradeLender,RUN_MEASURES,runFig,debtFig,peerKey,peerGroups,standing,rivalsOf,runRead,cashUse,paidOut,ownersRead,cautiousGrowth,needsAt,earnAt,priceLadder,priceStand,forecastRead,P_TESTS,premOf,trendRead,entryRead,putSums,tradeRead};')();
+const E = new Function(eng + '\nreturn {CONTROLS,FIELDS,VERIFIED,LENS,LISTS,MINING,normHeader,parseCSV,toNumber,toDate,mapTable,derive,strengthOf,annuity,impliedGrowth,bucketOf,laneOf,rankGroup,run,memberships,gradeOf,saleOf,moonRead,doubleRead,stressRead,M_WAYS,Q_MARKS,judge,daysBetween,median,cardStep,cardStats,slipOf,slipState,crowd,changes,dividendOf,SIGNS,KINDS,KIND_OF,kindOf,signNow,signAgo,signsFor,signKeys,monthsBack,trackStep,signSeries,signCompare,readSign,signFromFile,readOwn,ownYearKey,signTally,signsRead,A_TESTS,L_TESTS,gradeLender,RUN_MEASURES,runFig,debtFig,peerKey,peerGroups,standing,rivalsOf,runRead,cashUse,paidOut,ownersRead,cautiousGrowth,needsAt,earnAt,priceLadder,priceStand,forecastRead,P_TESTS,premOf,trendRead,entryRead,putSums,tradeRead};')();
 let pass = 0, fail = 0;
 const check = (name, actual, expected, tol) => {
   const ok = typeof expected === 'number' ? Math.abs(actual - expected) <= (tol == null ? 1e-6 : tol) : JSON.stringify(actual) === JSON.stringify(expected);
@@ -228,16 +228,19 @@ console.log('--- One worry, many names; what changed ---');
 
 console.log('--- Moonshots ---');
 // A share that could multiply. Four tests every company must pass, and sales enough for a growth figure to mean
-// something; then five ways in. An invented company that passes the tests: worth $2 billion, $20 a share and 500,000
+// something; then six ways in. An invented company that passes the tests: worth $2 billion, $20 a share and 500,000
 // shares a day ($10 million changing hands), sales of $200 million, 100 more cash than debt, cash of 300 against 50
 // spent beyond its income in a year (six years), share count up 3%.
 { const C = E.CONTROLS, base = {scored: true, hold: false, cap: 2e9, price: 20, vol: 5e5, rev: 2e8, netcash: 1e8, cash: 3e8, fcf: -5e7, sh: 0.03, industry: 'Auto Parts'};
-  const R = o => E.moonRead(Object.assign({}, base, o), C), t = (k, o) => R(o).t[k], w = (k, o) => R(o).w[k];
-  check('moon: there are five ways in', E.M_WAYS, ['grow', 'turn', 'fall', 'run', 'bet']);
+  const R = o => E.moonRead(Object.assign({}, base, o), C), t = (k, o) => R(o).t[k], w = (k, o) => R(o).w[k], r6q = v => v == null ? v : Math.round(v * 1e6) / 1e6;
+  check('moon: there are six ways in', E.M_WAYS, ['grow', 'turn', 'fall', 'run', 'bet', 'quiet']);
   check('moon: the invented company passes the four tests, has sales enough, and its cash lasts six years', [R({}).t, R({}).runway], [{size: true, trade: true, last: true, shares: true, sales: true}, 6]);
   check('moon: with the marks of no way, it is on no list', [R({}).on, R({}).w.grow], [[], null]);
   // the tests, each at its mark
   check('size: $20 billion is in and a dollar more is out; a company Prism does not score, or one with a data warning, is out', [t('size', {cap: 2e10}), t('size', {cap: 2e10 + 1}), t('size', {scored: false}), t('size', {hold: true})], [true, false, false, false]);
+  // the moonshot lists have a floor of their own, $100 million, under the smallest size Prism asks the five questions
+  check('size: $100 million is in and a dollar less is out', [t('size', {cap: 1e8}), t('size', {cap: 1e8 - 1})], [true, false]);
+  check('size: a company set aside for its size alone counts; one set aside for any other reason does not', [t('size', {scored: false, aside: 'micro', cap: 2e8}), t('size', {scored: false, aside: 'financial', cap: 2e8}), t('size', {scored: false, aside: 'class', cap: 2e8}), t('size', {scored: false, aside: 'micro', cap: 2e8, hold: true})], [true, false, false, false]);
   check('trade: $1 a share and $1 million a day pass; 99 cents, or a dollar less a day, do not; no volume, no answer', [t('trade', {price: 1, vol: 1e6}), t('trade', {price: 0.99, vol: 2e6}), t('trade', {price: 2, vol: 499999}), t('trade', {vol: null})], [true, false, false, null]);
   // cash of 100 against 50 a year is exactly two years; 99.9 is a little under
   check('last: two years of cash pass, a little under does not', [t('last', {cash: 1e8}), R({cash: 1e8}).runway, t('last', {cash: 9.99e7})], [true, 2, false]);
@@ -289,6 +292,39 @@ console.log('--- Moonshots ---');
   check('moon: growth of 300% counts, growth past belief does not, in any way', [w('grow', {revgq: 3, revgn: 0.25, gm: 0.60}), w('grow', {revgq: 3.01, revgn: 0.25, gm: 0.60}), w('run', {ret1m: 0.3, ret3m: 0.5, revgq: 50}), R({dd: -0.6, revg: 9}).w.fall, R({dd: -0.6, revg: 3}).w.fall], [true, false, false, false, true]);
   check('moon: an industry of single events is marked', [R({industry: 'Biotechnology'}).event, R({}).event], [true, false]);
 
+  // growing quietly: a small, profitable, steady grower that few analysts follow. Nine marks, each at its edge here:
+  // worth $5 billion or less, sales up 10%, profit per share up 15%, an operating margin no more than half a point
+  // lower than a year before, spare cash coming in, a 15% return on capital, more cash than debt or debt of no more
+  // than twice EBITDA, a share count up 2% at most, and five analysts or fewer.
+  const Q = {fcf: 4e7, sh: 0.02, revg: 0.10, epsg: 0.15, om: 0.12, oig: 0.10, roic: 0.15, analysts: 5}, qw = o => w('quiet', Object.assign({}, Q, o));
+  check('quiet: there are nine marks', E.Q_MARKS, ['small', 'sales', 'profit', 'margin', 'cash', 'returns', 'debt', 'shares', 'few']);
+  check('quiet: at every mark it passes, and it is on the list by that way alone', [qw({}), R(Q).on, Object.keys(R(Q).q)], [true, ['quiet'], E.Q_MARKS]);
+  check('quiet: a step past any mark fails', [qw({cap: 5e9 + 1}), qw({revg: 0.09}), qw({epsg: 0.14}), qw({fcf: 0}), qw({roic: 0.14}), qw({sh: 0.03}), qw({analysts: 6})], [false, false, false, false, false, false, false]);
+  check('quiet: and the mark it fails is the one named', [['small', {cap: 5e9 + 1}], ['sales', {revg: 0.09}], ['profit', {epsg: 0.14}], ['cash', {fcf: 0}], ['returns', {roic: 0.14}], ['shares', {sh: 0.03}], ['few', {analysts: 6}]].map(([k, o]) => E.Q_MARKS.filter(m => R(Object.assign({}, Q, o)).q[m] !== true).join()), ['small', 'sales', 'profit', 'cash', 'returns', 'shares', 'few']);
+  // the margin a year before: today's 20%, times sales growth over profit growth. Sales +12% and operating profit
+  // +10%: 0.20 x 1.12 / 1.10 = 20.36%, a third of a point higher, which is allowed. Sales +14%: 20.73%, which is not.
+  check('quiet: the margin a year before is worked out from the two growth figures', [r6q(R(Object.assign({}, Q, {om: 0.20, revg: 0.12})).omAgo), r6q(R(Object.assign({}, Q, {om: 0.20, revg: 0.14})).omAgo)], [0.203636, 0.207273]);
+  check('quiet: a margin a third of a point lower passes, three quarters of a point lower does not, and a higher one passes', [qw({om: 0.20, revg: 0.12}), qw({om: 0.20, revg: 0.14}), qw({om: 0.20, oig: 0.40})], [true, false, true]);
+  check('quiet: a loss that turned into a profit gives no margin to compare, so no answer', [qw({oig: null}), qw({oig: -1.5}), R(Object.assign({}, Q, {oig: null})).on], [null, null, []]);
+  check('quiet: more cash than debt passes; so does debt up to twice EBITDA; more does not; a loss before interest does not', [qw({netcash: 0}), qw({netcash: -1, ndlev: 2}), qw({netcash: -1, ndlev: 2.1}), qw({netcash: -1, ndlev: -3}), qw({netcash: null, lev: 1.5}), qw({netcash: -1})], [true, true, false, false, true, null]);
+  // a blank where the file has the column means that nobody follows the company; a file without the column cannot say
+  const qf = file => E.moonRead(Object.assign({}, base, Q, {analysts: null}), C, file);
+  check('quiet: no analyst at all counts as few; a file without the column cannot say, and that is not a pass', [qf({analysts: true}).w.quiet, qf({analysts: true}).on, qf({analysts: false}).w.quiet, qf({analysts: false}).on], [true, ['quiet'], null, []]);
+  check('quiet: with no figure for profit per share the file cannot say', [qw({epsg: null}), R(Object.assign({}, Q, {epsg: null})).on], [null, []]);
+  check('quiet: growth past belief does not count here either', [qw({revg: 3.5}), qw({epsg: 3.01}), qw({epsg: 3})], [false, false, true]);
+  check('quiet: the four tests and the sales still apply', [R(Object.assign({}, Q, {rev: 1e7})).on, R(Object.assign({}, Q, {vol: 100})).on, R(Object.assign({}, Q, {cap: 9e7})).on, R(Object.assign({}, Q, {hold: true})).on], [[], [], [], []]);
+  check('quiet: a company can grow quietly and be on another way too', R(Object.assign({}, Q, G)).on, ['grow', 'quiet']);
+
+  // If things go worse. The invented company holds 300 and spends 50 a year more than it takes in: six years at that
+  // rate, four at one and a half times the spending (75 a year), three at twice (100). Two more years of today's
+  // spending is 100: 5% of its $2 billion market value, and 6.67% if the new shares go at a quarter under the price.
+  { const S0 = E.stressRead(base, C);
+    check('worse: what it spends beyond its income, and the years its cash lasts at one, one and a half and two times that', [S0.burn, S0.y1, S0.y15, S0.y2], [5e7, 6, 4, 3]);
+    check('worse: the first figure is the same sum as the test of cash to last', S0.y1, R({}).runway);
+    check('worse: two more years of that spending, and what raising it would add to the share count', [S0.need, S0.add, r6q(S0.addLow)], [1e8, 0.05, 0.066667]);
+    check('worse: no such sum for a company that earns its own cash, breaks even, or whose cash or cash flow the file lacks', [E.stressRead(Object.assign({}, base, {fcf: 1e7}), C), E.stressRead(Object.assign({}, base, {fcf: 0}), C), E.stressRead(Object.assign({}, base, {cash: null}), C), E.stressRead(Object.assign({}, base, {fcf: null}), C)], [null, null, null, null]);
+    check('worse: with no market value the years are still given, and the new shares are not', [E.stressRead(Object.assign({}, base, {cap: null}), C).y2, E.stressRead(Object.assign({}, base, {cap: null}), C).add], [3, null]); }
+
   // What a double would take. An invented company worth $1.2 billion on sales of $300 million: the market pays $4
   // for each dollar of sales. Its share count grows 4% a year. Sales grew 60% and are expected to grow 25%: its pace
   // is 25%. Over three years: new shares 1.04^3 = 1.124864; sales 1.25^3 = 1.953125.
@@ -317,6 +353,14 @@ console.log('--- Moonshots ---');
   // twice $1.2 billion, times 2 x 2 x 2
   check('double: a share count that tripled is counted as doubling each year', [D({sh: 2}).dil, r6(D({sh: 2}).rows[0].worth / 1e9)], [1, 19.2]);
   check('double: no market value, no sums', D({cap: null}).rows, []);
+  // $2.70 billion at 25 times profit is $108 million a year; today it loses $15 million
+  check('double: the profit a year that the new worth would need, at 25 times profit', [Math.round(d.rows[0].profit), Math.round(d.rows[3].profit)], [107986944, 539934720]);
+  // with half as many shares again, each share doubles only if the whole company triples: $3.6 billion, which
+  // sales alone would reach in three years at 3^(1/3) - 1 = 44.22% a year
+  check('double: with half as many shares again the company must triple', [d.more.by, d.more.worth, r6(d.more.grow)], [0.5, 3.6e9, 0.44225]);
+  // 15% more shares a year is already 52% more over three years (1.15^3 = 1.520875)
+  check('double: that line is left out where the past year\'s rate already adds as many', [D({sh: 0.15}).more, D({sh: 0.14}).more === null], [null, false]);
+  check('double: too few sales for a sum on sales, and the worth is still given', [D({rev: 1e7}).more.grow, D({rev: 1e7}).more.worth, Math.round(D({rev: 1e7}).rows[0].profit)], [null, 3.6e9, 107986944]);
 }
 console.log('--- The scorecard ---');
 check('days: 2026-11-10 to 2026-12-10 is 30', E.daysBetween('2026-11-10', '2026-12-10'), 30);
@@ -595,7 +639,8 @@ console.log('--- Two cautions a year\'s figures hide ---');
   const rich = E.run(universe().map(r => Object.assign(r, {tax: -0.2, ni: 50, oigq: -0.5})), {}, {today: T}), poor = E.run(universe().map(r => Object.assign(r, {ni: 50})), {}, {today: T});
   const key = r => [r.sym, r.Q, r.V, r.P, r.T, r.g, r.n5, r.lists, r.grade, r.alist, r.onSale, r.put, r.moon, r.slipping, r.impg, r.ceiling, r.blocks, r.hold];
   check('cautions: every scored company carries both', rich.rows.filter(r => r.scored).every(r => r.flags.includes('taxcredit') && r.flags.includes('qdown')), true);
-  check('cautions: a company that is not scored carries neither', rich.rows.filter(r => !r.scored).every(r => !r.flags.length), true);
+  check('cautions: a company set aside for anything but its size carries neither', rich.rows.filter(r => !r.scored && r.aside !== 'micro').every(r => !r.flags.length), true);
+  check('cautions: a company set aside only for its size carries both, since it can be on a moonshot list', rich.rows.filter(r => r.aside === 'micro').map(r => [r.sym, r.flags.includes('taxcredit'), r.flags.includes('qdown'), r.scored]), [['TINY', true, true, false]]);
   check('cautions: every company is graded, listed and shown the same with or without them', rich.rows.map(key), poor.rows.map(key));
   check('cautions: the lists are the same', E.memberships(rich.rows, ['Q', 'V', 'S', 'P', 'T']), E.memberships(poor.rows, ['Q', 'V', 'S', 'P', 'T']));
   const ui = html.slice(html.indexOf('</script>', html.indexOf('<script id="engine">')));
@@ -613,12 +658,24 @@ console.log('--- Take it to a chat ---');
   check('brief: the page has it', fn.length > 2000, true);
   check('brief: it leaves out the reader\'s verdict and notes', /S\.verdicts|verdictOf|\.thesis|\.notes|S\.own\b/.test(fn), false);
   check('brief: it says where the figures come from and asks for them to be checked', /come from one data file dated/.test(fn) && /check them against the company\\'s own reports/.test(fn), true);
-  check('brief: it asks for sources, and for what could not be checked', /Give a source for each fact/.test(fn) && /Say plainly what you could not check/.test(fn), true);
+  check('brief: it asks for sources with their dates, and for what could not be checked', /Give a source and a date for each fact, the company\\'s own reports first/.test(fn) && /Say plainly what you could not check/.test(fn) && /Keep facts apart from your own judgement/.test(fn), true);
   check('brief: it asks for no recommendation, no price target and no fair value', /recommend|should I buy|buy or sell|price target|fair value|what is it worth/i.test(fn), false);
   check('brief: a made-up company says that it is one', /A made-up company from the example in Prism/.test(fn), true);
-  check('brief: the four questions always asked', ['What does it sell, and to whom?', 'Who are its real competitors', 'Who runs it, and for how long?', 'What would have to go right'].filter(q => !fn.includes(q)), []);
+  // The owner's own question of a stock: "Do a deep dive on it. Why does the company need to exist? And why is it
+  // compelling for us?" The brief asks those two of every company, before the questions the file points at.
+  check('brief: it opens by asking for a deep dive around the two questions', /Please do a deep dive on it\. Two questions matter most to me: why does this company need to exist, and why could it be compelling to own\?/.test(fn), true);
+  const QS = (m, b) => new Function('ms', 'burns', fn.slice(fn.indexOf('  const exist = ['), fn.indexOf('  const mine = first.slice(0, 4)')) + '\nreturn {exist: exist, caseFor: caseFor};')(m, b), plainQ = QS(false, false), longQ = QS(true, true);
+  check('brief: four questions on why the company needs to exist and five on the case for it, for any company', [plainQ.exist.length, plainQ.caseFor.length, longQ.exist.length, longQ.caseFor.length], [4, 5, 4, 5]);
+  check('brief: who pays and what breaks tomorrow, what a customer would use instead, who keeps the profit, and which of four answers fits', [/^Who pays this company, and for what\? If it closed tomorrow, what would its customers lose\?$/, /a rival, doing it themselves, an older way, or going without\? What would switching cost them, and how long would it take\? What could change that within two years\?/, /^Who keeps the profit from what it does: the company, its suppliers, its customers or its rivals\?/, /could not easily do without it; that is becoming true; it is not shown yet; or it could be replaced\? Give the evidence, and the strongest fact against your answer\.$/].map((re, i) => re.test(plainQ.exist[i])), [true, true, true, true]);
+  check('brief: what changed, who it is up against, what must be true, who runs it, and what would show the case right or wrong', [/^What has changed, in the company or around it, and why might the market be slow to see it or wrong about it\?$/, /^Name its three closest listed rivals, and anything private, foreign or done in-house that competes with it\./, /^What must be true for an owner to do well from here\?.*for a bad case, a likely one and a good one\.$/, /^Who runs it, and for how long\? What have they promised, and what have they delivered\?.*what do they own, and how are they paid\?$/, /^What dated event or figure, within a year, would show this case to be right, and what would show it to be wrong\? How sure are the dates\?$/].map((re, i) => re.test(plainQ.caseFor[i])), [true, true, true, true, true]);
+  check('brief: the questions on why it needs to exist are the same for a long shot', longQ.exist, plainQ.exist);
+  check('brief: the sections come in that order, and the questions the file points at come last, four at most', [fn.indexOf("sec('WHY DOES THIS COMPANY NEED TO EXIST?')") > 0, fn.indexOf("sec('WHY COULD IT BE COMPELLING, AND WHAT WOULD MAKE THAT WRONG?')") > fn.indexOf("sec('WHY DOES THIS COMPANY NEED TO EXIST?')"), fn.indexOf("sec('WHAT MY FILE POINTS AT')") > fn.indexOf("sec('WHY COULD IT BE COMPELLING, AND WHAT WOULD MAKE THAT WRONG?')"), /const mine = first\.slice\(0, 4\);/.test(fn)], [true, true, true, true]);
+  check('brief: every question has its number, one run through all three parts', /let no = 0; const num = t => L\.push\(\+\+no \+ '\. ' \+ t\);/.test(fn) && /exist\.forEach\(num\)/.test(fn) && /caseFor\.forEach\(num\)/.test(fn) && /mine\.forEach\(num\)/.test(fn), true);
+  check('brief: the questions ask for no recommendation, no price target and no fair value', /recommend|price target|fair value|should I|\bbuy\b|what is it worth/i.test(plainQ.exist.concat(plainQ.caseFor, longQ.caseFor).join(' ')), false);
   check('brief: questions chosen by what was found', ['Why did the price fall?', 'in the latest quarter, though it is up over the year', 'lifted by a tax credit', 'Stock pay takes', 'bad loans, its deposits and its reserves', 'cyclical industry'].filter(q => !fn.includes(q)), []);
   check('page: the box is offered right under the Deeper dive line', /diveLine\(r\) \+ chatBox\(r\)/.test(ui), true);
+  { const cb = ui.slice(ui.indexOf('function chatBox(r) {'), ui.indexOf('/* After the reader types a price of their own:'));
+    check('page: the buttons come before the text of the brief, and the box says what the brief asks', cb.indexOf('data-briefcopy=') > 0 && cb.indexOf('data-briefcopy=') < cb.indexOf('<textarea') && /<b>why does this company need to exist<\/b>, and <b>why could it be compelling<\/b>, with what would make that wrong/.test(cb), true); }
   check('page: it can be copied or saved, and has its note', /data-briefcopy=/.test(ui) && /data-briefsave=/.test(ui) && /\n  chat: \(\) =>/.test(ui) && /hb\('chat'\)/.test(ui), true);
   check('page: the brief goes nowhere by itself (no fetch, no request, in the whole page script)', /\bfetch\(|XMLHttpRequest|sendBeacon|new WebSocket/.test(ui.replace(/\/\* VAULT:START[\s\S]*?VAULT:END \*\//, '')), false);
   check('page: the note says nothing checks what a chat says', /nothing checks what it says/.test(ui), true);
@@ -727,17 +784,30 @@ console.log('--- The premium desk ---');
 
 console.log('--- Moonshots on the invented sector ---');
 { const C = E.CONTROLS;
-  // on the invented sector: the lists of the five ways, and the year's doublers
+  // on the invented sector: the lists of the six ways, and the year's doublers
   const T = '2026-11-12', mk = (r, i) => Object.assign(r, {vol: 5e6, cash: r.cap * 0.2, revgq: i % 3 ? 0.30 : 0.05, revgn: 0.20, gm: 0.50, om: 0.25, ret1m: i % 4 ? 0.01 : 0.25, ret3m: i % 4 ? 0.02 : 0.40, ret1y: i === 1 ? 1.2 : i % 5 === 0 ? -0.6 : 0.1});
   const res = E.run(universe().map(mk), {}, {today: T}), mem = E.memberships(res.rows, ['Q', 'V', 'S', 'P', 'T']);
   check('lists: every moonshot is on the list of each way it comes in by, and on no other', res.rows.filter(r => r.moon).every(r => E.M_WAYS.every(k => mem['m_' + k].includes(r.sym) === r.ms.on.includes(k))) && mem.moon.length > 0, true);
-  check('lists: the moonshot list is the five ways together', mem.moon.slice().sort(), [...new Set(E.M_WAYS.reduce((a, k) => a.concat(mem['m_' + k]), []))].sort());
+  check('lists: the moonshot list is the six ways together', mem.moon.slice().sort(), [...new Set(E.M_WAYS.reduce((a, k) => a.concat(mem['m_' + k]), []))].sort());
   check('lists: a company with a data warning is on none', res.rows.filter(r => r.hold && r.moon).length, 0);
   const yr = res.rows.filter(r => r.lane !== 'shell' && r.primary !== false && r.price > 0 && r.ret1y != null);
   check('year: how many shares doubled and how many lost half, among those with a year behind them', [res.year.n, res.year.up, res.year.down], [yr.length, yr.filter(r => r.ret1y >= 1).length, yr.filter(r => r.ret1y <= -0.5).length]);
   check('year: the invented sector has one of each kind at least', res.year.up >= 1 && res.year.down >= 1, true);
   // the moonshot reading feeds nothing else: the same companies are scored, graded and listed whatever the marks
-  const strict = E.run(universe().map(mk), {ms_grow_q: 9, ms_fall: 9, ms_run_1: 9, ms_profit: 9, ms_gap: 9, ms_bet_up: 9, ms_dil_bet: -1}, {today: T});
+  // A company under the smallest size Prism asks the five questions can still be a moonshot: the lists have a floor
+  // of their own. TINY is worth $100 million, which is that floor exactly. It has no sector ranks and no ceiling.
+  { const by = {}; res.rows.forEach(r => { by[r.sym] = r; }); const up = E.run(universe().map(mk), {ms_min: 2e8}, {today: T}).rows.find(r => r.sym === 'TINY');
+    check('small: a company set aside only for its size can be a moonshot, and is on the lists', [by.TINY.aside, by.TINY.scored, by.TINY.moon, by.TINY.ms.on, mem.moon.includes('TINY'), mem.m_grow.includes('TINY')], ['micro', false, true, ['grow'], true, true]);
+    check('small: it still has no sector ranks, no answers to the five questions and no entry ceiling', [by.TINY.Q == null, by.TINY.g == null, by.TINY.ceiling == null, mem.all.includes('TINY')], [true, true, true, false]);
+    check('small: with the floor raised to $200 million it is no moonshot', [up.moon, up.ms.t.size], [false, false]);
+    check('small: a bank, a second share class and a company with no market value stay off, whatever their figures', res.rows.filter(r => r.moon && r.aside && r.aside !== 'micro').map(r => r.sym), []); }
+  // the sixth way needs five columns of the file; without them the page does not offer its list
+  { const full = E.run(universe().map(r => Object.assign(r, {epsg: 0.2, analysts: 3, om: 0.2, oig: 0.1})), {}, {today: T}), part = E.run(universe().map(r => Object.assign(r, {epsg: 0.2, om: 0.2, oig: 0.1})), {}, {today: T});
+    check('quiet: the file is known to have the figures for it, or to lack them', [res.can.quiet, part.can.quiet, full.can.quiet], [false, false, true]);
+    // STAR: worth $5 billion, sales up 10%, a 40% return on capital, spare cash of 6% of its value, more cash than
+    // debt, a share count down 5%; with profit per share up 20% and three analysts it has all nine marks
+    check('quiet: the invented sector\'s best small company is found, and nobody is without the analysts column', [full.rows.filter(r => r.ms.on.includes('quiet')).map(r => r.sym), part.rows.filter(r => r.ms.on.includes('quiet')).length], [['STAR'], 0]); }
+  const strict = E.run(universe().map(mk), {ms_grow_q: 9, ms_fall: 9, ms_run_1: 9, ms_profit: 9, ms_gap: 9, ms_bet_up: 9, ms_dil_bet: -1, ms_q_eps: 9}, {today: T});
   const key = r => [r.sym, r.Q, r.V, r.P, r.T, r.g, r.n5, r.lists, r.grade, r.alist, r.onSale, r.put, r.slipping, r.impg, r.ceiling, r.blocks, r.hold, r.flags, r.prem, r.entry];
   check('moon: with marks nobody can meet, nobody is a moonshot', strict.rows.filter(r => r.moon).map(r => r.sym), []);
   check('moon: and every other answer about every company is unchanged', strict.rows.map(key), res.rows.map(key));
@@ -746,18 +816,32 @@ console.log('--- Moonshots on the invented sector ---');
   const ui = html.slice(html.indexOf('</script>', html.indexOf('<script id="engine">')));
   const MWsrc = ui.slice(ui.indexOf('const MW = {'), ui.indexOf('const isMoon ='));
   const MW = new Function(MWsrc + '\nreturn MW;')();
-  check('page: each of the five ways has a name, a tag, a first check and what would make it wrong', E.M_WAYS.filter(k => !MW[k] || MW[k].length !== 4 || MW[k].some(x => typeof x !== 'string' || x.length < 6)), []);
+  check('page: each of the six ways has a name, a tag, a first check and what would make it wrong', E.M_WAYS.filter(k => !MW[k] || MW[k].length !== 4 || MW[k].some(x => typeof x !== 'string' || x.length < 6)), []);
   check('page: the ways are named in words: no letter, no code', E.M_WAYS.filter(k => /\b[A-H]\b|\bCT\b|[A-Z]{2,}\d|v\d/.test(MW[k][0] + ' ' + MW[k][1])), []);
-  check('page: the Show menu has the moonshot list and a group for the five ways', /<option value="moon">Moonshots \(/.test(ui) && /<optgroup label="Moonshots, one way in at a time">' \+ M_WAYS\.map\(k => '<option value="m_' \+ k \+ '">' \+ MW\[k\]\[0\]/.test(ui), true);
+  check('page: the Show menu has the moonshot list and a group for the six ways; the sixth is offered only when the file can judge it', /<option value="moon">Moonshots \(/.test(ui) && /<optgroup label="Moonshots, one way in at a time">' \+ M_WAYS\.filter\(k => k !== 'quiet' \|\| RES\.can\.quiet\)\.map\(k => '<option value="m_' \+ k \+ '">' \+ MW\[k\]\[0\]/.test(ui) && /if \(v === 'm_quiet' && !RES\.can\.quiet\) return 'moon';/.test(ui), true);
+  check('page: the sixth way is "Growing quietly", in the menu and as a tag', [MW.quiet[0], MW.quiet[1]], ['Growing quietly', 'Growing quietly']);
+  check('page: a moonshot list reaches down to its own floor, so it shows the small companies as well', /r\.scored \|\| \(isMoon\(view\) && r\.aside === 'micro'\)/.test(ui) && /\['ms_min', 'Moonshots: smallest company, \$ million', 1e-6\]/.test(ui), true);
   const lede = ui.slice(ui.indexOf('  else if (isMoon(view)) { const Y = RES.year'), ui.indexOf("  else if (view === 'prem') { title = cntc + ' on the premium desk';"));
   check('page: every moonshot list says that most disappoint, and how the year went for the shares in the file', /' Most companies like these disappoint' \+ \(Y && Y\.n \? ': over the past year ' \+ n\(Y\.up\) \+ ' shares in this file doubled and ' \+ n\(Y\.down\) \+ ' lost half\.'/.test(lede), true);
   const box = ui.slice(ui.indexOf('/* ---------- moonshots: a company\'s box ----------'), ui.indexOf('/* ---------- take it to a chat ----------'));
-  check('page: the box lists the four tests and the sales, then the five ways, each line with its note', /TK\.map\(k => '<span>' \+ tipFor\(r, 'k_' \+ k, MT\[k\]\[0\]\)/.test(box) && /M_WAYS\.map\(k => '<span>' \+ tipFor\(r, 'w_' \+ k, MW\[k\]\[1\]\)/.test(box) && /TK = \['size', 'trade', 'last', 'shares', 'sales'\]/.test(box), true);
+  // The box answers in the order a reader asks: why is it here (only the ways it comes in by, each with what to
+  // check first and what would make it wrong), can it last (one line, the tests a tap further), what would a double
+  // take (one line, the table a tap further). The other ways are a tap further still.
+  check('page: the box says first why the company is here, with only the ways it comes in by', /h \+= '<h5>Why it is here<\/h5>' \+ ways\(M\.on\);/.test(box) && /'<b>First check:<\/b> ' \+ MW\[k\]\[2\] \+ ' <b>Wrong if:<\/b> ' \+ MW\[k\]\[3\]/.test(box), true);
+  check('page: a company on no way gets all six, under "Six ways in"', /<h5>Six ways in<\/h5>' \+ ways\(M_WAYS\)/.test(box), true);
+  check('page: every way and every test is a line with its note', /ks\.map\(k => '<span>' \+ tipFor\(r, 'w_' \+ k, MW\[k\]\[1\]\)/.test(box) && /TK\.map\(k => '<span>' \+ tipFor\(r, 'k_' \+ k, MT\[k\]\[0\]\)/.test(box) && /TK = \['size', 'trade', 'last', 'shares', 'sales'\]/.test(box), true);
+  check('page: the tests, the table of a double and the other ways are each one tap further', /inFold\('mst:' \+ r\.sym, bad\.length > 0, 'The four tests and the sales, with its figures'/.test(box) && /inFold\('msd:' \+ /.test(box) && /'The sums: a double, a triple, fivefold and tenfold'/.test(box) && /inFold\('msw:' \+ r\.sym, false, 'The other ways in, and why it is not on them', ways\(M_WAYS\.filter\(k => !M\.on\.includes\(k\)\)\)\)/.test(box), true);
+  check('page: the tests open by themselves when one is not passed', /inFold\('mst:' \+ r\.sym, bad\.length > 0,/.test(box) && /bad = TK\.filter\(k => T\[k\] !== true\)/.test(box), true);
+  check('page: the box is open on a moonshot list and closed, with its gist, on any other', /keepOpen\(key, !!lead\) \+ '><summary>Is it a moonshot\?' \+ hb\('moonbox'\) \+ '<span class="gist">'/.test(box) && /moon: \(\) => moonBox\(r, lead === 'moon'\)/.test(ui), true);
+  check('page: a company that spends more than it takes in is told how long its cash lasts if things go worse', /tipFor\(r, 'k_worse', 'If things go worse'\) \+ ': its cash lasts ' \+ yrsW\(st\.y1\) \+ ' years at today\\'s spending, ' \+ yrsW\(st\.y15\) \+ ' at one and a half times that, ' \+ yrsW\(st\.y2\) \+ ' at twice\.'/.test(box) && /would add about ' \+ pct\(st\.add\) \+ ' to its share count at today\\'s price/.test(box), true);
+  check('page: the sums of a double give the profit it would take, and the same double with more shares', /<b>In profit\.<\/b>/.test(box) && /<b>With more shares\.<\/b>/.test(box) && /d\.more/.test(box) && /\.profit\b/.test(box), true);
+  check('page: a company new on the list says whether it has reported results since the file before', /tag\('new', 'w_new', 'New', r\) \+ ' It was not on the moonshot list in your file of ' \+ day\(J\.since\)/.test(box) && /It has reported no results since then\.<\/b> It came in on its price, its trading or a forecast/.test(box) && /results: r\.lastearn \? r\.lastearn > H\.prev\.date : null/.test(box), true);
+  check('page: and the same is said in a row\'s New tag and under "What changed"', /tag\('new', isMoon\(viewNow\(\)\) && joinedSince\(r\) \? 'w_new' : 't_new', 'New', r\)/.test(ui) && /\(id === 'moon' \? joinedNote\(ch\[id\]\.in, H\.prev\.date\) : ''\)/.test(ui) && /came in on price, trading or a forecast/.test(ui), true);
   check('page: each test and each way has its line', ['size', 'trade', 'last', 'shares', 'sales'].filter(k => !new RegExp('\\n  ' + k + ": \\['").test(box.slice(box.indexOf('const MT = {'), box.indexOf('const MWL = {')))).concat(E.M_WAYS.filter(k => !new RegExp('\\n  ' + k + ': \\[r =>').test(box.slice(box.indexOf('const MWL = {'), box.indexOf('const moonShown'))))), []);
   check('page: the notes of the tests and of the ways are made for each of them', /M_WAYS\.forEach\(k => \{ HELP\['w_' \+ k\] = b =>/.test(ui) && /\['size', 'trade', 'last', 'shares', 'sales'\]\.forEach\(k => \{ HELP\['k_' \+ k\] = b =>/.test(ui), true);
   const says = ui.slice(ui.indexOf('const MW_SAYS = {'), ui.indexOf('M_WAYS.forEach(k => { HELP['));
   check('page: each way says what it looks for and what to bear in mind', E.M_WAYS.filter(k => (says.match(new RegExp('\\n  ' + k + ': ', 'g')) || []).length !== 2), []);
-  const notes = ['moonbox', 'w_event', 'dbl', 'y_grow', 'y_ps', 'y_keep'];
+  const notes = ['moonbox', 'w_event', 'w_new', 'k_worse', 'dbl', 'y_grow', 'y_ps', 'y_keep'];
   check('page: the other lines of the box have their notes', notes.filter(k => !new RegExp('\\n  ' + k + ': (b|\\(\\)) =>').test(ui)), []);
   check('page: and each of those notes is used', notes.filter(k => !new RegExp("'" + k + "'").test(ui.replace(new RegExp('\\n  ' + k + ': (b|\\(\\)) =>'), ''))), []);
   check('page: the table of a double has a line for 2, 3, 5 and 10 times, and three columns with notes', /const DBLROW = \{2: 'Doubles', 3: 'Triples', 5: 'Goes up fivefold', 10: 'Goes up tenfold'\}/.test(box) && /const DBLCOL = \[\['y_grow', 'Sales must grow'\], \['y_ps', 'or each \$1 of sales must fetch'\], \['y_keep', 'and it must keep'\]\]/.test(box), true);
@@ -770,13 +854,23 @@ console.log('--- Moonshots on the invented sector ---');
   check('page: the years of a double are the reader\'s choice, and changing them redraws only the box', /<select data-dbl="/.test(box) && /t\.dataset\.dbl != null\) \{ const y = \+t\.value; S\.ui\.dbl = \[1, 2, 3, 5, 10\]\.includes\(y\) \? y : null; save\(\); setTimeout\(moonPatch, 0\); \}/.test(ui), true);
   const brief = ui.slice(ui.indexOf('function chatBrief(r) {'), ui.indexOf('function chatBox(r) {'));
   check('page: the brief of a long shot has its own section', /sec\('AS A LONG SHOT \(I am looking for a share that could multiply\)'\)/.test(brief), true);
-  const asked = brief.slice(brief.indexOf('const ask = r.moon ? first.slice(0, 4).concat(['), brief.indexOf(': first.slice(0, 6).concat(['));
-  check('page: and seven questions of its own', (asked.match(/\n    '/g) || []).length, 7);
-  check('page: they ask what it is for, what protects it, what could transform it, what a double needs, what could move it, whether it can last, and whether it is still the same business', [/Why does this company need to exist\?/, /Why is it hard to displace\? Name its three closest listed rivals/, /What could transform it within three years/, /What must be true for the share to double, and for it to go up fivefold\?/, /What event could move the price within a year, and how sure is its date\?/, /Can it last until then\?/, /Is it still the business these figures describe\?/].filter(re => !re.test(asked)).length, 0);
-  check('page: they ask for dated evidence, with orders kept apart from sales', /orders in hand with their amounts, binding commitments, customers paying in production and not on trial\? Keep orders apart from sales, grants apart from sales, and growth it bought apart from its own\./.test(asked), true);
-  check('page: they ask for no recommendation, no price target and no fair value', /recommend|price target|fair value|should I|\bbuy\b/i.test(asked), false);
-  check('page: the scorecard carries the five ways, and counts who doubled and who lost half', /\['sale', 'put', 'A', 'all', 'moon'\]\.concat\(M_WAYS\.map\(k => 'm_' \+ k\), \['prem'\], LISTS\)/.test(ui) && /<th>Doubled<\/th><th>Lost half<\/th>/.test(ui), true);
-  check('page: a file read under the old moonshot rules is not compared with one read under the new', /const RULES_V = 3;/.test(ui) && /\['moon', H\.prev\.can && H\.prev\.can\.moon && H\.prev\.rv === RULES_V\]/.test(ui), true);
+  // A long shot is asked the same two questions as any company, and more under each head: dated evidence, a double
+  // and a fivefold, whether it can last, whether it is still the same business.
+  const QS = (m, b) => new Function('ms', 'burns', brief.slice(brief.indexOf('  const exist = ['), brief.indexOf('  const mine = first.slice(0, 4)')) + '\nreturn {exist: exist, caseFor: caseFor};')(m, b), lq = QS(true, true).caseFor, pq = QS(false, false).caseFor, eq = QS(true, false).caseFor;
+  check('page: a long shot is asked for dated evidence, with orders kept apart from sales', / What dated evidence is there in its own filings: orders in hand with their amounts, binding commitments, customers paying in production and not on trial\? Keep orders apart from sales, grants apart from sales, and growth it bought apart from its own\.$/.test(lq[0]), true);
+  check('page: what a double and a fivefold need, for three cases, and once more with half as many shares again', /^What must be true for the share to double, and for it to go up fivefold\? Work it through sales, the profit kept on them, what the market pays for them, and the share count: for a bad case, a likely one and a good one, and once more with half as many shares again\.$/.test(lq[2]), true);
+  check('page: whether it can last, and whether it is still the same business', [/ Can it last: how long does its cash hold out, what must it raise, and on what terms did it last raise money\?$/.test(lq[3]), / And is it still the business these figures describe: has it merged, sold its main business, combined its shares or changed hands in the past year, or is any of that pending\?$/.test(lq[4]), lq[1] === pq[1]], [true, true, true]);
+  check('page: an ordinary company is asked none of that', pq.filter(t => /to double|fivefold|Can it last|still the business|dated evidence|half as many shares/.test(t)), []);
+  // a long shot that earns its own cash (a quiet grower, mostly) is not asked how long its cash holds out: nothing rests on the answer
+  check('page: a long shot that earns its own cash is not asked whether it can last, and is asked everything else', [eq.filter(t => /Can it last/.test(t)).length, eq.filter((t, i) => t !== lq[i]).length, eq[3] === pq[3]], [0, 1, true]);
+  check('page: "burns" is a long shot whose spare cash is not above nothing, unknown included', /const ms = !!r\.moon, burns = ms && !\(r\.fcf > 0\);/.test(brief), true);
+  check('page: they ask for no recommendation, no price target and no fair value', /recommend|price target|fair value|should I|\bbuy\b/i.test(lq.join(' ')), false);
+  check('page: its section says how its cash stands if things go worse, and what a double needs in worth and in profit', /'It spends ' \+ money\(w\.burn\) \+ ' a year more than it takes in and holds ' \+ money\(r\.cash\) \+ ' in cash: '/.test(brief) && /the whole company must be worth ' \+ money\(two\.worth\)/.test(brief) && /At ' \+ C\.ms_pe \+ ' times a year\\'s profit that means earning ' \+ money\(two\.profit\)/.test(brief) && /With half as many shares again, it must be worth ' \+ money\(d\.more\.worth\)/.test(brief), true);
+  check('page: and whether it is new on the list, with or without results in between', /'It is new on this list since my file of ' \+ day\(J\.since\)/.test(brief) && /It has reported no results since then, so it came in on its price, its trading or a forecast\./.test(brief), true);
+  check('page: the scorecard carries the six ways, and counts who doubled and who lost half', /\['sale', 'put', 'A', 'all', 'moon'\]\.concat\(M_WAYS\.map\(k => 'm_' \+ k\), \['prem'\], LISTS\)/.test(ui) && /<th>Doubled<\/th><th>Lost half<\/th>/.test(ui), true);
+  // The moonshot lists have a version of their own: a change to them alone must not stop the A-list's two files
+  // from being compared, so RULES_V stays and MOON_V moves.
+  check('page: a file read under the old moonshot rules is not compared with one read under the new', /const RULES_V = 3;/.test(ui) && /const MOON_V = 2;/.test(ui) && /cur = \{date: d, m, can: RES\.can, rv: RULES_V, mv: MOON_V\}/.test(ui) && /\['moon', H\.prev\.can && H\.prev\.can\.moon && H\.prev\.mv === MOON_V\]/.test(ui) && /canKey === 'moon' \? H\.prev\.mv === MOON_V : H\.prev\.rv === RULES_V/.test(ui), true);
   check('page: the old settings of the moonshot list are gone', /moon_growth|moon_gm|moon_runway|moon_dil|moon_r40|moon_rev/.test(html), false);
   // the scorecard's two counts: a company at twice its price since joining has doubled; one at half has lost half
   const cardRows = [{sym: 'UP', price: 20, scored: true, pool: 'main'}, {sym: 'DN', price: 5, scored: true, pool: 'main'}, {sym: 'MID', price: 12, scored: true, pool: 'main'}];
@@ -885,9 +979,13 @@ console.log('--- Trading and price range ---');
 
   // the page
   const ui = html.slice(html.indexOf('</script>', html.indexOf('<script id="engine">')));
-  const body = ui.slice(ui.indexOf('function tradeBox(r) {'), ui.indexOf('/* ---------- moonshots: a company\'s box ----------'));
-  check('page: the tile comes first in a company\'s detail, before the A-list box', /h \+= tradeBox\(r\) \+ moonBox\(r\) \+ aBox\(r\) \+ priceBox\(r\) \+ premBox\(r\)/.test(ui), true);
-  check('page: it is a tile that is always open, not a fold', /<div class="dbox trd" data-trade="/.test(body) && !/<details/.test(body), true);
+  const body = ui.slice(ui.indexOf('function tradeBox(r, tile) {'), ui.indexOf('/* ---------- moonshots: a company\'s box ----------'));
+  check('page: the trading tile is there', body.length > 2000, true);
+  // The owner asked for this tile open, without a tap, to look into the premium desk's companies. There it leads the
+  // page. On any other list it is one line with its gist, like every box that is not the list's own.
+  check('page: on the premium desk the tile comes first, before the desk\'s own box and the sums of a put', /prem: \['trade', 'prem', 'put'\]/.test(ui) && /first\.concat\(BOXES\.filter\(k => !first\.includes\(k\)\)\)\.map\(k => box\[k\]\(\)\)/.test(ui), true);
+  check('page: there it is a tile that is always open; on any other list it is a fold with its gist', /let h = tile \? '<div class="dbox trd" data-trade="' \+ esc\(r\.sym\) \+ '"><h4>Trading and price range' \+ hb\('tradebox'\) \+ '<\/h4>'/.test(body) && /: '<details class="dbox fold trd" data-trade="' \+ esc\(r\.sym\) \+ '" data-keep="' \+ esc\(key\) \+ '"' \+ keepOpen\(key, false\)/.test(body) && /trade: \(\) => tradeBox\(r, lead === 'prem'\)/.test(ui) && /return h \+ \(tile \? '<\/div>' : '<\/details>'\);/.test(body), true);
+  check('page: the fold says in a line how much trades and where the price stands in its year', /'about ' \+ money\(t\.worth\) \+ ' a day'/.test(body) && /p0\(y1\.pos\) \+ ' of the way up its year\\'s range'/.test(body), true);
   check('page: it is shown for the companies the premium box is shown for', /if \(!premShown\(r\) \|\| !\(r\.price > 0\)\) return '';/.test(body), true);
   check('page: each stretch has its name', ['y1', 'm6', 'm3', 'm1', 'w1', 'day'].filter(k => !new RegExp("\\b" + k + ": \\['").test(ui.slice(ui.indexOf('const STRETCH = {'), ui.indexOf('const AVGN')))), []);
   check('page: every line of the tile opens a note', ["tipFor(r, 'g_shares', 'Shares traded')", "tipFor(r, 'g_today', 'Traded today')", "tipFor(r, 'g_' + k, name)", "line('own', 'Your range'", "line('avg', 'Averages'", "hb('tradebox')"].filter(t => !body.includes(t)), []);
@@ -910,6 +1008,41 @@ console.log('--- Trading and price range ---');
   check('page: a stored file from before the day\'s change is told to load again, on that line', /OLDER && !RES\.can\.move \? '<span class="pill warn">Load your file again<\/span> to see whether it ended the day up or down/.test(body), true);
   check('page: the note says the mark and the place of the price are read together', /Down on the day and near the day\\'s low: it was still falling when the day ended/.test(ui), true);
   check('page: the brief says how the day ended', /', and ended ' \+ moved\(dy\.move, 'up', 'down'\) \+ ' on the day'/.test(brief), true);
+}
+
+console.log('--- A company\'s page ---');
+{ // A company's page had grown to eight screens on a phone. The owner asked for Prism to be cleaned up (2026-12-29).
+  // Now the page follows the list the reader came from: the box that answers that list's question is open, and every
+  // other box is one line with its gist until tapped. Cautions are a line of tags under the company's name.
+  const ui = html.slice(html.indexOf('</script>', html.indexOf('<script id="engine">')));
+  const lay = ui.slice(ui.indexOf('const LEAD = v =>'), ui.indexOf('function setVerdict('));
+  const LEADS = new Function(lay.match(/const LEADS = \{[^\n]*?\}, BOXES = \[[^\]]*\];/)[0] + '\nreturn {LEADS: LEADS, BOXES: BOXES};')();
+  const AVIEW = {A: 1, sale: 1, put: 1}, isMoon = v => v === 'moon' || /^m_/.test(v), LEAD = new Function('isMoon', 'AVIEW', lay.match(/const LEAD = v => [^\n]*;/)[0] + '\nreturn LEAD;')(isMoon, AVIEW);
+  check('page: each list leads with its own box', ['sale', 'put', 'A', '', 'near', 'qos', 'moon', 'm_grow', 'm_quiet', 'prem'].map(LEAD), ['a', 'a', 'a', 'q5', 'q5', 'q5', 'moon', 'moon', 'moon', 'prem']);
+  check('page: the A-list views lead with the A-class box, the five-question lists with the five questions, a moonshot list with the moonshot box', [LEADS.LEADS.a, LEADS.LEADS.q5, LEADS.LEADS.moon, LEADS.LEADS.prem], [['a'], ['q5'], ['moon'], ['trade', 'prem', 'put']]);
+  check('page: the boxes that follow keep one order on every list', LEADS.BOXES, ['trade', 'moon', 'a', 'price', 'prem', 'put', 'signs', 'run', 'owners', 'stand', 'q5']);
+  check('page: every lead is one of the boxes, and every box is drawn', [Object.keys(LEADS.LEADS).every(k => LEADS.LEADS[k].every(b => LEADS.BOXES.includes(b))), LEADS.BOXES.filter(b => !new RegExp('\\b' + b + ': \\(\\) => ').test(lay))], [true, []]);
+  check('page: the lead box is open and the others are closed', /a: \(\) => aBox\(r, lead === 'a'\)/.test(lay) && /q5: \(\) => fiveBox\(r, lead === 'q5'\)/.test(lay) && /moon: \(\) => moonBox\(r, lead === 'moon'\)/.test(lay), true);
+  const abox = ui.slice(ui.indexOf('function aBox(r, lead) {'), ui.indexOf('function rowHTML(')), five = ui.slice(ui.indexOf('function fiveBox(r, lead) {'), ui.indexOf('const LEAD = v =>'));
+  check('page: the A-class box and the five questions are folds that say their gist when closed', /<details class="dbox fold" data-abox="' \+ esc\(r\.sym\) \+ '" data-keep="' \+ esc\(key\) \+ '"' \+ keepOpen\(key, !!lead\) \+ '><summary>Is it an A-class business\? '/.test(abox) && /<span class="gist">/.test(abox) && /<details class="dbox fold" data-five="' \+ esc\(r\.sym\) \+ '" data-keep="' \+ esc\(key\) \+ '"' \+ keepOpen\(key, !!lead\) \+ '><summary>The five questions' \+ hb\('five'\) \+ '<span class="gist">'/.test(five), true);
+  check('page: the five questions have their note', /\n  five: \(\) => '<p><b>The five questions\.<\/b>/.test(ui), true);
+  check('page: a company the five questions are not asked of has no such box', /if \(!r\.scored\) return '';/.test(five), true);
+  // cautions: a line of tags under the name, each opening its note, in place of a tile of sentences
+  check('page: cautions are a line of tags under the company\'s name, before anything else', /cautionLine\(r\) \+ diveLine\(r\) \+ chatBox\(r\)/.test(lay) && /<span class="note">Check first:<\/span>' \+ fl\.map\(f => tag\(SEVERE\[f\] \? 'warn' : 'mute', 'f_' \+ f, FL\[f\]\[0\], r\)\)/.test(lay), true);
+  check('page: each caution has its note', /Object\.keys\(FL\)\.forEach\(f => \{ HELP\['f_' \+ f\] = \(\) => '<p><b>' \+ FL\[f\]\[0\] \+ '\.<\/b> ' \+ FL\[f\]\[1\]/.test(ui), true);
+  check('page: the tile "Check before trusting the numbers" is gone', /Check before trusting the numbers/.test(ui), false);
+  // a company that is only small, on a moonshot list: the moonshot box is what the reader came for
+  check('page: a company set aside is told so first; one that is only small, on a moonshot list, is told after the boxes', /const late = small && moonShown\(r\);/.test(lay) && /h \+= \(late \? '' : aside\) \+ first\.concat/.test(lay) && /\+ \(late \? aside : ''\);/.test(lay), true);
+  check('page: and it is told both sizes: the smallest asked the five questions, and how far down the moonshot lists reach', /the smallest size asked the five questions, so it has no sector ranks and no entry ceiling\./.test(lay) && /The moonshot lists reach down to ' \+ money\(C\.ms_min\)/.test(lay), true);
+  check('page: a small company has no entry ceiling, and the reason is said', /\['small company', 'Prism works a ceiling only for the companies it asks the five questions, and this one is under that size'\]/.test(ui), true);
+  // only the reader's own choice of what is open is kept: a box drawn open must not be taken for a choice
+  check('page: a box that is drawn open or closed by default is not remembered as the reader\'s choice', /if \(d\.open === \(d\.dataset\.dflt === '1'\)\) delete KEEP\[d\.dataset\.keep\]; else KEEP\[d\.dataset\.keep\] = d\.open;/.test(ui) && /const keepOpen = \(key, dflt\) => \(dflt \? ' data-dflt="1"' : ''\) \+ \(\(KEEP\[key\] != null \? KEEP\[key\] : dflt\) \? ' open' : ''\);/.test(ui), true);
+  // choosing the years of a double redraws the moonshot box in place: drawn as it was drawn, or a box that was open
+  // only because a moonshot list was on show would count as opened by the reader, and stay open on every other list
+  check('page: the moonshot box is redrawn as it was drawn, so a redraw is not taken for the reader\'s choice', /tmp\.innerHTML = moonBox\(r, box\.dataset\.dflt === '1'\); const nb = tmp\.firstElementChild; if \(!nb\) return;\n    nb\.open = box\.open; box\.replaceWith\(nb\);/.test(ui), true);
+  check('page: every fold of a company\'s page keeps its state by a name of its own', (ui.match(/<details class="dbox [^"]*fold[^"]*" data-[a-z-]+="' \+ [^+]+ \+ '" data-keep="/g) || []).length >= 11, true);
+  check('page: the guide can open the A-class box, the five questions and the trading tile', /abox: \['\[data-abox\]', 'a:'\]/.test(ui) && /five: \['\[data-five\]', 'q5:'\]/.test(ui) && /trade: \['\[data-trade\]', 'tr:'\]/.test(ui), true);
+  check('page: the look-up panel draws the same page', /detailHTML\(/.test(ui.slice(ui.indexOf('function drawLook('), ui.indexOf('function drawLook(') + 6000)), true);
 }
 
 console.log('--- Dividends ---');
@@ -1395,7 +1528,7 @@ console.log('--- The guide keeps step with the page ---');
   const sorts = Object.keys(new Function(ui.match(/const SORTS = \{[\s\S]*?\n\};/)[0] + '\nreturn SORTS;')());
   check('guide: the page has nine named lists', Object.keys(LI).length, 9);
   check('guide: the engine and the page agree on the named lists', Object.keys(LI).slice().sort(), E.LISTS.slice().sort());
-  const lists = ['sale', 'put', 'A', '', 'near', 'moon', 'prem'].concat(E.M_WAYS.map(k => 'm_' + k), Object.keys(LI)), parts = ['detail', 'vform', 'signs', 'run', 'owners', 'stand', 'price', 'chat', 'prem', 'put', 'trade', 'moon'];
+  const lists = ['sale', 'put', 'A', '', 'near', 'moon', 'prem'].concat(E.M_WAYS.map(k => 'm_' + k), Object.keys(LI)), parts = ['detail', 'vform', 'signs', 'run', 'owners', 'stand', 'price', 'chat', 'prem', 'put', 'trade', 'moon', 'abox', 'five'];
   const gos = all(/<a\b[^>]*\bdata-go='([^']+)'[^>]*>([\s\S]*?)<\/a>/g, guide).map(x => [JSON.parse(x[1]), plain(x[2])]);
   const bad = gos.filter(([g]) => (g.list !== undefined && !lists.includes(g.list)) || (g.sort !== undefined && !sorts.includes(g.sort)) || (g.open !== undefined && g.open !== 'first') ||
     (g.box !== undefined && g.box !== 'self') || !g.el || !(parts.includes(g.el) || html.includes('id="' + g.el + '"')) || (parts.includes(g.el) && g.open !== 'first'));
@@ -1406,10 +1539,10 @@ console.log('--- The guide keeps step with the page ---');
   check('guide: every named list is in the guide under its own name', unlisted, []);
   const menu = ['A-list on sale', 'Put desk', 'The whole A-list', 'Yes to all five questions', 'Near misses: one question short', 'Moonshots', 'Premium desk'];
   check('guide: the other lists of the Show menu are named', menu.filter(n => !names.includes(n) || !onPage(n)), []);
-  // the five ways onto the moonshot list are named in the guide as the Show menu names them
+  // the six ways onto the moonshot list are named in the guide as the Show menu names them
   const MWg = new Function(ui.slice(ui.indexOf('const MW = {'), ui.indexOf('const isMoon =')) + '\nreturn MW;')();
-  check('guide: the five ways onto the moonshot list are named as the page names them', E.M_WAYS.map(k => MWg[k][0]).filter(n => !names.includes(n)), []);
-  check('guide: the moonshot lesson names the box, its two parts and the table', ['Is it a moonshot?', 'Can it last?', 'Five ways in', 'What would a double take?', 'Sales must grow', 'Doubled', 'Lost half'].filter(n => !names.includes(n) || !onPage(n)), []);
+  check('guide: the six ways onto the moonshot list are named as the page names them', E.M_WAYS.map(k => MWg[k][0]).filter(n => !names.includes(n)), []);
+  check('guide: the moonshot lesson names the box, its parts and the table', ['Is it a moonshot?', 'Why it is here', 'Can it last?', 'If things go worse', 'What would a double take?', 'The sums: a double, a triple, fivefold and tenfold', 'Sales must grow', 'Doubled', 'Lost half'].filter(n => !names.includes(n) || !onPage(n)), []);
   const verdicts = new Function(ui.match(/const VERDICTS = \[[^\]]*\];/)[0] + '\nreturn VERDICTS;')();
   check('guide: all five verdicts are named', verdicts.filter(v => !names.includes(v)), []);
   const GQ = new Function(ui.match(/const GQ = \{[\s\S]*?\n\};/)[0] + '\nreturn GQ;')();
