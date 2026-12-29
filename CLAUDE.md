@@ -15,7 +15,7 @@ no AI behind it; every number is computed in the browser by the engine in `index
 | `tools/cheatsheet.js`, `tools/cheatsheet.css` | Builds Prism's two-page cheat sheet as a PDF (see "The cheat sheet" under Prism). Not part of the checks or the workflow. |
 | `tools/guide-pdf.js`, `tools/guide-print.css` | Prints a guide as a PDF, from the guide's own lessons (see "A guide on paper" under "The guides"). Not part of the checks or the workflow. |
 | `tests/check-rules.js` | Checks against hand-worked answers, a scan for typed-in rule figures, checks that the guide names only what is on the page, and checks that every line of the answers has its note (125 in all). Run `node tests/check-rules.js` after any change to the engine, the rules, or a name on the page. |
-| `tests/check-prism.js` | Prism's engine checks on invented companies, and checks that Prism's guide names only what is on the page, and checks of the research tools (938 in all). Run `node tests/check-prism.js` after any change to Prism's engine or to a name on its page. |
+| `tests/check-prism.js` | Prism's engine checks on invented companies, and checks that Prism's guide names only what is on the page, and checks of the research tools (1,027 in all). Run `node tests/check-prism.js` after any change to Prism's engine or to a name on its page. |
 
 Inside `index.html`:
 - `<script id="engine">` holds all calculations: the `RULES` block (every tax and Social Security
@@ -163,6 +163,7 @@ tutorial. He then asked for a similar one for Prism, and said Open This First's 
   - Prism: look around with the made-up companies, load your own file, read a row (which since 2026-12-29 ends
     with how a company's page follows the list); the A-list, on sale (with
     holding up or slipping), the entry ceiling, what a price is counting on (added 2026-11-28), the put desk,
+    which businesses could raise their prices (the list of boring businesses, added 2026-12-29),
     selling puts for the premium (the premium desk, added 2026-12-01; its tile on trading and the price range,
     2026-12-02), the five questions, the nine named lists, moonshots (rewritten 2026-12-05: five ways in, the
     box "Is it a moonshot?" and what a double would take; and again on 2026-12-29: six ways in, the smaller
@@ -197,8 +198,8 @@ tutorial. He then asked for a similar one for Prism, and said Open This First's 
   chat", "What is the price counting on?", "Is it one for the premium desk?", "A put on it: the sums", "Is the
   business winning?", "How well is it run?", "How does it treat its owners?" and, when research is loaded, "Where
   does it stand?"; `"trade"` is "Trading and price range" (a tile on the premium desk, a fold on every other
-  list), `"moon"` the box "Is it a moonshot?", `"abox"` the box "Is it an A-class business?" and `"five"` the box
-  "The five questions"; a link to a box opens it, as a tap would;
+  list), `"moon"` the box "Is it a moonshot?", `"abox"` the box "Is it an A-class business?", `"boring"` the box
+  "Can it raise its prices?" and `"five"` the box "The five questions"; a link to a box opens it, as a tap would;
   `"box":"self"` outlines the part itself and not the panel around it). Any may be left out. On a tap the guide
   writes this as a note in `localStorage` key `ftol-show`, with the tool's name. The tool reads its own note once
   as it loads (`ftolShow`, while it is under a minute old), sets its view, and calls `ftolSpot`, which opens any
@@ -232,8 +233,8 @@ tutorial. He then asked for a similar one for Prism, and said Open This First's 
     (sent again 2026-11-28), the lessons on the chat and on the premium desk (2026-12-01) and the steps on the
     tile "Trading and price range" (2026-12-02: 28 lessons, 28 pages; again on 2026-12-03 with the mark for the
     day; on 2026-12-05 with the moonshot lesson rewritten: 29 pages; on 2026-12-29 after a company's page was
-    laid out again: 28 lessons, 31 pages; and later that day with the lesson on "Ask Claude": 29 lessons, 32
-    pages). Runway's came to 17 once it had its
+    laid out again: 28 lessons, 31 pages; later that day with the lesson on "Ask Claude": 29 lessons, 32
+    pages; and once more that day with the lesson on boring businesses: 30 lessons, 33 pages). Runway's came to 17 once it had its
     line-by-line part (sent 2026-11-25).
   - Offered and not built: a two-page cheat sheet for Runway, like Prism's.
   - The PDF is never committed. **He keeps the copy he was sent: after a change to the guide that matters to a
@@ -251,7 +252,7 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
 
 - **Never commit screener data or results from the owner's data.** The download is licensed to the owner. The
   built-in example is generated in the page (`exampleData`): invented companies whose symbols end in `.X`.
-  `tests/check-prism.js` (938 checks) also uses invented companies. `.gitignore` blocks `*.csv`, `*.xlsx`, `*.tsv`.
+  `tests/check-prism.js` (1,027 checks) also uses invented companies. `.gitignore` blocks `*.csv`, `*.xlsx`, `*.tsv`.
 - **It lists companies to research. It never recommends.** Keep that wording, and keep "not advice" in view.
 - `<script id="engine">` is pure (no page references; the test asserts it). Main pieces: `FIELDS` (columns and
   header spellings), `mapTable`, `run` (lanes, share classes, sector percentiles, the five questions, blocks, data
@@ -261,7 +262,8 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
 - **Page layout: the list first.** After the file card comes the list itself: a title with the count, one plain
   sentence, and a "Show" menu. The page opens on "A-list on sale" (the owner asked for this on 2026-11-20); a file
   without the A-list columns falls back to the five-question list. The menu groups are: businesses worth owning
-  (A-list on sale, put desk, the whole A-list), cheap and out of favor (yes to all five, near misses), long shots
+  (A-list on sale, put desk, the whole A-list, and since 2026-12-29 "Boring, with margins that hold"), cheap and
+  out of favor (yes to all five, near misses), long shots
   (moonshots, the premium desk), the six ways onto the moonshot list, and the nine named lists. Rows say what was found in words, differently for each view (`found`);
   the Q/V/S/P/T letters and ranks appear only in a row's detail. "Order" sits beside "Show" (the owner asked how
   to sort by the entry ceiling on 2026-11-20; it had been hidden), and the two share one row even on a phone.
@@ -309,14 +311,15 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
   - **The box that answers the list's question comes first and is open** (`LEAD` gives the question for a view,
     `LEADS` the boxes that lead). A moonshot list: "Is it a moonshot?". The A-list, the on-sale list and the put
     desk: "Is it an A-class business?". The premium desk: "Trading and price range" as a tile, then "Is it one
-    for the premium desk?" and "A put on it: the sums". Every other list: "The five questions".
+    for the premium desk?" and "A put on it: the sums". The list of boring businesses: "Can it raise its
+    prices?". Every other list: "The five questions".
   - **Every other box is one line**, a fold with its gist in the heading: how many tests it passes, what the
     price needs, how its signs stand. The A-list box and the five questions became folds for this (`aBox`,
     `fiveBox`; the five questions gained a "?" note, `five`), and the dividend line stays inside the A-list box.
     The boxes that open by their own rule still do: the price box and the signs for a company he follows, the
     premium box when he has typed a range, the put box when he has typed a put.
-  - **One order everywhere** after the lead (`BOXES`): trading, moonshot, A-class, price, premium desk, put,
-    signs, how it is run, its owners, where it stands, the five questions. A box is always found in the same
+  - **One order everywhere** after the lead (`BOXES`): trading, moonshot, A-class, can it raise its prices, price,
+    premium desk, put, signs, how it is run, its owners, where it stands, the five questions. A box is always found in the same
     place. Above them, as before: the company's line, the Deeper dive line and "Take it to a chat". Below
     them: "Your verdict".
   - **Cautions are a line of tags under the company's name** ("Check first:", `cautionLine`), where they are
@@ -656,7 +659,10 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
        findings, each with a passage copied word for word and the filing it is from. Since 2026-12-29 the
        section on where the company stands also asks for what the filing says on his first question, why the
        company needs to exist: who pays it and for what, whether a few customers make up much of its sales,
-       what they would use instead, and what keeps them from switching. The shape of a brief did not change.
+       what they would use instead, and what keeps them from switching. The same day it gained one more
+       sentence, for the list of boring businesses: where the filing says how large its product is in its
+       customers' costs, what the product does in their operations, or that it raised its prices, the reader
+       gives that too, in the filing's own words. The shape of a brief did not change.
     3. `brief.js check` looks every passage up in the filing's text and throws away a finding whose passage is not
        there; it takes sources only from the folder, and flags anything that reads like advice. `brief.js pack`
        makes the research file. **Nothing a reader wrote reaches Prism without passing the check.**
@@ -886,7 +892,9 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
     build it again and send him the new one.** (Last sent 2026-12-29, when a company's page was laid out again, the
     moonshot list gained its sixth way and the brief its two questions. Page 2 was full: the line for "Is it a
     moonshot?" went in, and "Ways in", the two marks under each way and a few words elsewhere came out. Sent
-    again the same day with "Ask Claude": it went in, and what the brief asks came out.)
+    again the same day with "Ask Claude": it went in, and what the brief asks came out. And a third time that
+    day with the list of boring businesses: its line under Show, its order and its box went in, and words came
+    out of the lines for the A-list on sale, the put desk and the moonshots.)
   - Keep it to two pages: when a line goes in, another comes out. The guide teaches; the sheet only reminds.
 - Not built yet (ask the owner): scoring property companies (the figure they are judged on, funds from
   operations, is an empty column in the download), asking banks the five questions, ten-year divergence, adjusting for
@@ -985,8 +993,9 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
     brief asked up to six questions about what the file had found and four general ones, and neither of his. Now
     it opens "Please do a deep dive on it. Two questions matter most to me", and asks nine questions of every
     company under two headings, in the words of the playbook he brought:
-    - **"WHY DOES THIS COMPANY NEED TO EXIST?"** (`exist`, four): who pays it and what its customers would lose
-      if it closed tomorrow; what they would use instead, what switching would cost them and what could change
+    - **"WHY DOES THIS COMPANY NEED TO EXIST?"** (`exist`, four): who pays it, whether its bill is a small part of
+      what those customers spend, and what they would lose and what in their own work would stop if it closed
+      tomorrow (the bill and the work were added with the list of boring businesses); what they would use instead, what switching would cost them and what could change
       that within two years; who keeps the profit; and which of four answers fits the evidence (customers could
       not easily do without it, that is becoming true, it is not shown yet, it could be replaced), with the
       strongest fact against the answer given.
@@ -997,7 +1006,8 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
       right or wrong. A long shot is asked more under each (see Moonshots).
     - **"WHAT MY FILE POINTS AT"** (`mine`): the questions chosen by what was found, four at most (a low set
       after results, a deep fall, a quarter that turned down, a tax credit, a weak forecast, weak spots, a data
-      warning, readings that differ, heavy stock pay, a bank, heavy debt, a cyclical industry; a premium-desk
+      warning, readings that differ, heavy stock pay, a bank, heavy debt, a cyclical industry; for a company on
+      the list of boring businesses, whether its margins held because it can raise its prices; a premium-desk
       company's three come first).
     **"Compelling" is always asked together with what would make it wrong.** His question asks for the case
     for a company; a brief that asked only for that would get a sales pitch back. So the heading, the fourth
@@ -1008,7 +1018,7 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
     goes nowhere by itself, he carries the text over himself; the note says that nothing checks what a chat says. It is
     one company at a time and stays that way: the provider's terms allow snippets, not the file.
   - Typing a price of his own brings the brief up to date as well (`pricePatch`).
-  - A brief now has nine to thirteen questions. On the example it runs from about 5,900 to 8,500 characters (on
+  - A brief now has nine to thirteen questions. On the example it runs from about 5,900 to 8,700 characters (on
     his file of 2026-12-05, before the two questions, 2,000 to 6,800).
   - **Two cautions a year's figures hide (`taxcredit`, `qdown`).** His chat with another AI caught both, his file
     shows both, and Prism showed neither. "Profit lifted by a tax credit" (tag "Tax credit"): a tax rate below zero
@@ -1028,8 +1038,9 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
   link offers it Claude may search the web first and hand back the pages it found. So:
   - **The button.** An opened company has **Ask Claude** right under its name and its cautions, above the Deeper
     dive line. One tap asks one question about one company. The answer opens in a box, "Why does it need to
-    exist?", with three short parts ("What it does", "Why its customers might not do without it", "What could
-    change that"), the pages Claude found as links, and a line that says an AI wrote it, that nothing checked it
+    exist?", with four short parts ("What it does", "Why its customers might not do without it", "How big a
+    bill it is for them", "What could change that"; the third was added the same day, see the list of boring
+    businesses), the pages Claude found as links, and a line that says an AI wrote it, that nothing checked it
     and that it is not advice. **Ask again** asks afresh. **Forget it**, pressed twice, removes the answer.
   - **It is the one place where Prism's page reaches outside the browser**, and the page, its notes, "How this
     works" and the guide say so. Everything else is as it was: every list and every figure is worked out with no
@@ -1041,8 +1052,9 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
     - What is sent is who the company is and nothing else: its name, symbol, exchange, sector, industry, country
       and market value. No other figure from the file (the provider's terms; and a search passes words on to a
       search engine). Nothing of his: no verdict, note, sign or price of his own.
-    - The answer is text from elsewhere. It is asked for as four labelled lines (`SURE`, `DOES`, `NEEDED`,
-      `AGAINST`) and read by the page (`askParse`). Only the shapes the page knows are kept (`cleanAbout`), each
+    - The answer is text from elsewhere. It is asked for as five labelled lines (`SURE`, `DOES`, `NEEDED`,
+      `BILL`, `AGAINST`) and read by the page (`askParse`). `BILL` may say "not known". An answer kept from
+      before the fifth line has no such part and is shown with the other three. Only the shapes the page knows are kept (`cleanAbout`), each
       no longer than it may be, when the answer arrives and again when it is read back from the browser. Every
       word is escaped, and a link is made only to an `https://` address.
     - Claude is told not to guess: it answers `SURE: no` when it does not recognise the company, and the box
@@ -1055,7 +1067,7 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
       says why. Each other failure has one plain sentence (`ASK_SAYS`, `ASK_GONE`). There is no timer and no
       retry: **Stop** ends a wait.
   - **Where answers are kept.** In this browser's IndexedDB, key `about`: `{v, by: {SYMBOL: {at, n, sure, does,
-    need, against, src}}}`, the oldest dropped beyond 500. Not in `prism-v1`, so not in the encrypted copy and
+    need, bill, against, src}}}`, the oldest dropped beyond 500. Not in `prism-v1`, so not in the encrypted copy and
     not on his other device: an answer costs one tap to get again. `n` is the company's name on the day it was
     asked; if the symbol later belongs to another company, the box says whom the answer was about.
   - **What it costs him.** Each answer uses his own Claude allowance, as a message in a chat would, and more when
@@ -1067,8 +1079,8 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
     `webSearch: true` only then. With no pages handed back, the box says "It named no sources, so read it as
     written from memory".
   - **How far it was tested.** No session can reach the real Claude through the page. Two things stood in:
-    1. A stand-in written to the capability's published contract, in the browser tests: the answer in its three
-       parts, hostile text shown as text, https links only, a reload, Ask again, Forget it, "no", a refused
+    1. A stand-in written to the capability's published contract, in the browser tests: the answer in its four
+       parts (and a reply without the line on the bill, in three), hostile text shown as text, https links only, a reload, Ask again, Forget it, "no", a refused
        consent, a rate limit, a reply in the wrong form, advice, Stop, and a link with no search.
     2. The viewer check of the `artifact-emulator` skill, which runs the built `_artifact/prism.html` under the
        real claude.ai viewer and runtime, with stand-ins for its services: `frame-emulator serve <page>
@@ -1093,6 +1105,86 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
     his tap); keeping the answers online for his other device; the button on the standalone site (it would need
     an API key in the page, where a key must never be); an answer that also draws on a Deeper dive's findings;
     the brief's second question, why a company could be compelling, answered on the page.
+- **Boring businesses whose margins hold (`boringRead`, `B_MARKS`, `sellsTo`, `TO_PUBLIC`; `boringBox`, `BO`, the
+  `b_` notes, `BORING_V`).** On 2026-12-29, the day of "Ask Claude", he asked: "Is it possible to add the ability to
+  find boring businesses where the product represents an insignificant portion of the customer's costs but is
+  disproportionately important to its operations, making price increases relatively painless? Don't know if that's
+  within Prism's capability..." The answer he was given: **partly.** The two facts that define such a business, how
+  small its bill is to its customer and what stops for the customer without it, are in no file. What a file can show
+  is the trace such a business leaves in its accounts. So a list was built from the file, the facts a file cannot
+  see were put where an answer can come from, and a route through the filings was offered.
+  - **The list "Boring, with margins that hold"** (view `boring`), under "Businesses worth owning" in the Show
+    menu. Eight marks, all needed, and a mark the file cannot answer is not a pass (`B_MARKS`, each result in
+    `r.bo.t`):
+    - *Is it boring?* `steady`: sales growth over one year and over five, and over three and ten where the file
+      gives them, every one between `bo_lo` and `bo_hi` a year (no fall, no boom). `years`: `bo_years` years of
+      profit in a row. `calm`: a beta of `bo_beta` or less (five years, else two, else one). `trade`: not a
+      cyclical industry (`CYCLICAL`).
+    - *Do its margins hold?* `margin`: a gross margin of `bo_gm`. `held`: no more than `bo_slip` lower than a
+      year before. The file has no margin for the year before, so it is worked back from the growth in sales
+      and in gross profit (`gm × (1 + revg) / (1 + gpg)`), as the signs do, and the note says so. `keeps`: an
+      operating margin of `bo_om`. `returns`: a return on capital of `bo_roic`.
+    - The business alone is judged: no price and no forecast (a check holds that the engine reads only figures
+      of the business for it). The list ignores the five-question blocks, follows the reader's company-size
+      setting, and feeds no other list (a check asserts it). A lender is never on it: it is not scored, and a
+      file gives it no gross margin.
+    - **Why a return on capital, and not a debt mark.** A first draft asked for little debt. Power, water and
+      telephone companies would then have come through on wide, steady margins, though their prices are set
+      for them. They earn little on the large sums tied up in them, so the return on capital keeps them out by
+      their own accounts. Its note says so.
+    - **Who it sells to is a tag and the order, never a mark** (`sellsTo`, `r.bo.to`). `TO_PUBLIC` holds the 47
+      industry labels whose end customer is mostly a household or a patient; any other label Prism knows is
+      "business". A row's first tag is "Sells to businesses" or "Sells to the public" (`t_tobiz`, `t_topub`), and
+      the list's own order puts those that sell to businesses first, then the widest gross margin. His idea
+      fits a supplier to other businesses best. Among companies that sell to the public the same marks more
+      often come from a famous name, a patent or a regulated price. The provider's labels are rough, so no
+      company is hidden on its label.
+  - **The box "Can it raise its prices?"** (`boringBox`). The lead box on this list. On any other list it is a
+    one-line fold, offered for a company that has all eight marks or misses one (`boringShown`), in its place
+    after "Is it an A-class business?". It opens "A file cannot say. It can show the trace a business leaves
+    when it can", lists the marks under "Is it boring?" and "Do its margins hold?" with the company's figures
+    and a note each, says who it sells to, and ends with **"What a file cannot tell"**: how big its bill is for
+    its customers, what stops for them without it, and whether it has raised its prices and kept its customers;
+    then where to take the three. It also says what else leaves the same trace (a patent, a famous name, a
+    regulated price, a lack of rivals), that one year of a margin that held proves little, that no mark has
+    been tested and that nothing is added up.
+  - **Where the three things a file cannot tell are asked.**
+    - *Ask Claude* gained its fourth part, "How big a bill it is for them" (the reply's line `BILL`). It still
+      sends who the company is and nothing else, and it is still one company at a tap: never the whole list.
+    - *The brief for a chat.* Its first question asks about the bill and about what would stop (see "Take it to
+      a chat"). A company on the list gets a section, "AS A BORING BUSINESS WHOSE MARGINS HOLD", with its eight
+      marks in a line, and one question first under "WHAT MY FILE POINTS AT": whether its margins held because
+      it can raise its prices or for another reason, and what its gross margin was in each of ten years.
+    - *The Deeper dive.* `READING.md` asks the reader for what the filing says of it (see "Research from the
+      filings").
+  - **"What changed" and the scorecard** carry the list like any other, and "Left" gives the mark a company now
+    misses. The list has a version of its own, `BORING_V` (now 1), stored with each file's lists as `bv`: two
+    files are compared for it only when both were read under the same marks, so a file read before the list
+    existed gives no "New" tag and no line under "What changed". **Raise `BORING_V` whenever a change to a mark
+    moves companies on or off the list by itself.** `RULES_V` and `MOON_V` did not change.
+  - **Settings** has four of the marks ("Boring businesses: ..."): the lowest gross margin, the lowest share of
+    sales kept as operating profit, the highest beta and the fastest sales growth. The other four (`bo_lo`,
+    `bo_years`, `bo_slip`, `bo_roic`) are in `CONTROLS` only.
+  - It needed no new column. Every figure it reads was read already.
+  - **The example was left as it arises**: three companies on the list at the default size, one of which sells
+    to businesses, six at every size, and 46 scored companies one mark short.
+  - **Tested on the made-up example and on invented companies only. His file was not here, so no count for his
+    data can be given until he loads one, and every `bo_*` mark is a starting point that nothing has tested.**
+    He was asked for three things: how many companies the list holds on his file, how many of the first rows
+    sell to businesses, and the list from "Columns found in the file", in case his download has margins for
+    earlier years. If it has, `held` need not be worked back, and it could look at more than one year. If the
+    list is too thin, look first at `steady`: one year of slightly lower sales takes a company off.
+  - Rules: a note for every mark; no score; no advice; the page says "proves little" and never "proven"; and
+    the list's opening sentence says that some companies on it cannot raise their prices.
+  - **Left out, and he was told why**: any test of "a small part of the customer's costs" or of "important to
+    its operations" from the file, because no column says either; and a ranking by pricing power.
+  - **Offered and not built.** The first two need his word, and his contact for the regulator again:
+    - Ten years of gross margin for each company on the list, from the regulator's tagged figures, with no AI.
+      That is the real test of a margin that holds.
+    - A search of annual reports, by the regulator's full-text search, for companies that say in their own
+      words that their product is a small part of their customers' costs, with every passage checked as a
+      Deeper dive's is. It would find the companies no figure points to.
+    - A list of the companies one mark short. The other four marks under Settings.
 - **The premium desk (`premOf`, `trendRead`, `entryRead`, `putSums`; `premBox`, `putBox`, `PD`, `S.rng`, `S.puts`).**
   On 2026-12-01 he brought a four-page playbook, made in a chat with another AI, and asked: "Can you add this as one
   of the functionalities?" The background, in his words: he has "made decent money" on the options of one volatile

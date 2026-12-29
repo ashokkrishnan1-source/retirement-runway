@@ -86,16 +86,17 @@ const show =
   '<div class="menu">' +
   grp('Businesses worth owning') +
   '<div class="main">' +
-  opt('A-list on sale', 'A-class businesses whose price is low today. <b class="start">Start here.</b>') +
-  opt('Put desk', 'A-list companies that are on sale or fell ' + pc(C.put_drop) + ' or more in a week, with listed options.') +
+  opt('A-list on sale', 'A-class businesses at a low price. <b class="start">Start here.</b>') +
+  opt('Put desk', 'On sale, or down ' + pc(C.put_drop) + ' in a week. Listed options.') +
   opt('The whole A-list', 'Every A-class business, whatever its price.') +
+  opt('Boring, with margins that hold', 'Steady and calm, with wide margins that held: it may be able to raise its prices.') +
   '</div>' + grp('Cheap and out of favor', 'a different test from the A-list') +
   '<div class="main">' +
   opt('Yes to all five questions', 'It passes five separate questions, most of them judged against its own sector.') +
   opt('Near misses: one question short', 'One short of that.') +
   '</div>' + grp('Long shots') +
   '<div class="main">' +
-  opt('Moonshots', 'Shares that could multiply, found six ways. Most disappoint.') +
+  opt('Moonshots', 'Could multiply, six ways in. Most disappoint.') +
   opt('Premium desk', 'Puts for the premium. A range can break.') +
   '</div>' + grp('Nine named lists', 'particular situations') +
   '<div class="nine">' + Object.keys(LI).map(id => opt(LI[id][0], LIST_SAYS[id])).join('') + '</div>' +
@@ -106,6 +107,7 @@ const bestFit =
   '<dt>A-list on sale</dt><dd>Holding up first, then the most signs of a low price.</dd>' +
   '<dt>Put desk</dt><dd>The biggest fall this week.</dd>' +
   '<dt>The whole A-list</dt><dd>The largest company.</dd>' +
+  '<dt>Boring</dt><dd>' + k('Sells to businesses') + ', then widest margin.</dd>' +
   '<dt>Moonshots</dt><dd>Least asked of the market for a double.</dd>' +
   '<dt>The five questions</dt><dd>Fewest weak spots. Near misses too.</dd>' +
   '<dt>A named list</dt><dd>The measure that list is about.</dd></dl>' +
@@ -165,6 +167,7 @@ const row =
 const boxes = [
   [k('Is it a moonshot?'), 'For a long shot: ' + k('Why it is here') + ', ' + k('Can it last?') + ', ' + k('What would a double take?')],
   [k('Is it an A-class business?'), 'The six tests, with the company\'s own figures. Then ' + k('Is the price low?') + ' and ' + k('Is the business slipping?') + '. ' + k('My A-list') + ' lets you overrule Prism.'],
+  [k('Can it raise its prices?'), 'Eight marks of a boring business whose margins hold. Then ' + k('What a file cannot tell') + '.'],
   [k('What is the price counting on?'), 'What each price is betting on: ' + k('Growth it needs') + ', ' + k('You would earn') + '. Type what you paid, or a strike less its premium, under ' + k('Prices of your own') + '.'],
   [k('Is the business winning?'), 'Signs for its kind of business, against a year before: ' + k('Better') + ', ' + k('Worse') + ', ' + k('The same') + ' or ' + k('Too early') + '. ' +
     k('Read it as') + ' changes the kind. ' + k('Your own signs') + ': figures you type.'],
@@ -198,12 +201,12 @@ const research =
 const saving =
   '<ul class="dots"><li>Verdicts, A-list choices, signs, settings and scorecard stay in this browser, with your last file.</li>' +
   '<li>For a backup or another device: ' + k('Encrypted and online copies') + ', at the foot of the page. A lost passphrase cannot be recovered.</li>' +
-  '<li>Keep your screener file and your research file: a copy holds neither.</li></ul>';
+  '<li>Keep your screener and research files: a copy holds neither.</li></ul>';
 const page2 =
   '<section class="page"><header class="top two"><div><h1>Prism cheat sheet</h1></div><div class="right"><b>Page 2 of 2 · One company</b><br>As of ' + asOf + '</div></header>' +
   '<div class="sec"><h2>Reading a row</h2>' + row + '</div>' +
   '<div class="cols"><div class="col">' +
-  '<div class="sec"><h2>Inside a company <small>The list\'s own box is open. Tap any other line.</small></h2>' + inside + '</div>' +
+  '<div class="sec"><h2>Inside a company <small>The list\'s own box is open. Tap the rest.</small></h2>' + inside + '</div>' +
   '<div class="sec"><h2>Saving</h2>' + saving + '</div>' +
   '</div><div class="col">' +
   '<div class="sec"><h2>Verdicts <small>Yours. Prism never sets one.</small></h2>' + verdicts + '</div>' +

@@ -63,8 +63,9 @@ notes, asks for sources, asks for no recommendation, and goes nowhere by itself.
 The button "Ask Claude" is held to its rules as well, with its own functions
 run on an invented company and on replies written for the test: the question
 names the company and carries no other figure from the file and nothing of the
-reader's; a reply is read only in the four lines asked for; what is kept is
-cut to the shapes the page knows, with https links only and every word escaped;
+reader's; a reply is read only in the five lines asked for (an older answer,
+which has no line on how big the company's bill is for its customers, is still
+read); what is kept is cut to the shapes the page knows, with https links only and every word escaped;
 a reply that reads like advice is not kept; Claude is asked from the button's
 tap and from nowhere else, never as the page opens and never again by itself;
 and the answer plays no part in any list, order or brief.
@@ -88,6 +89,19 @@ others keep, that a box drawn open by default is not remembered as the reader's
 choice, and that the brief for a chat asks its two questions of every company
 (why it needs to exist, and the case for it with what would make that wrong)
 before the questions the file points at.
+The list of boring businesses whose margins hold is checked on an invented
+company: each of its eight marks at its edge (sales that grow steadily over
+every stretch the file gives, years of profit, a calm share, a trade that is
+not cyclical, a wide gross margin, a margin that held against the one worked
+back for a year before, what it keeps as operating profit, and its return on
+capital), with a missing figure never a pass. Whom a company sells to is read
+from its industry label and is checked to be a tag and an order, not a mark.
+Checks hold that the list moves no company on or off any other list, that the
+engine reads only figures of the business for it (no price, no forecast), that
+two files are compared only when both were read under the same marks, that
+every mark has its note with the pass mark taken from the settings, that the
+box says what a file cannot tell and gives no advice, and that the brief for a
+chat asks how big the company's bill is for its customers.
 The premium desk has its ten tests checked at each pass mark, the reading of a
 price's drift, the conditions for the low end, and the sums of a put, which must
 give the worked example of the owner's playbook to the cent. Checks hold that the
