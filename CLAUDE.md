@@ -1066,12 +1066,24 @@ the claude.ai link only, asks an AI a question when the reader taps it: see "Ask
     nothing and costs nothing, reads `limits()` to learn whether a search is offered (`ASK_WEB`), and passes
     `webSearch: true` only then. With no pages handed back, the box says "It named no sources, so read it as
     written from memory".
-  - **Not tested against the real Claude.** A session cannot open claude.ai. Every test ran against a stand-in
-    written to the capability's published contract: the answer in its three parts, hostile text shown as text,
-    https links only, a reload, Ask again, Forget it, "no", a refused consent, a rate limit, a reply in the
-    wrong form, advice, Stop, and a link with no search. **His first tap is the first real call.** If a real
-    reply does not come in the four lines, the page says "did not come in the form Prism asked for" and keeps
-    nothing: look at `askPrompt` and `askParse` first.
+  - **How far it was tested.** No session can reach the real Claude through the page. Two things stood in:
+    1. A stand-in written to the capability's published contract, in the browser tests: the answer in its three
+       parts, hostile text shown as text, https links only, a reload, Ask again, Forget it, "no", a refused
+       consent, a rate limit, a reply in the wrong form, advice, Stop, and a link with no search.
+    2. The viewer check of the `artifact-emulator` skill, which runs the built `_artifact/prism.html` under the
+       real claude.ai viewer and runtime, with stand-ins for its services: `frame-emulator serve <page>
+       --contract 0.2.96 --caps user,db,downloads,sample --cap-config sample='{"webSearch":true}'`, driven by the
+       skill's own script. There the page was handed the way to ask; the tap brought up the viewer's own
+       question ("Give this artifact access? ... Use Claude. Counts toward your usage limits", with Decline and
+       Allow); Allow let the call through; Decline switched the button off for the visit, with its line; a
+       stopped call came back `cancelled`; and a reply holds `text`, `truncated` and `modelTierApplied`. The stand-in's reply is a canned sentence, so the page said "did not
+       come in the form Prism asked for", as it should.
+    Seen nowhere: a real answer, and a real search. In the viewer check `limits()` offered no search, and a call
+    that asked for one was answered without it (the runtime logs `option "webSearch" ignored: not available in
+    this view`). The check has no switch for a search, so that says nothing about his link. **His first tap is
+    the first real call**, and the box says which kind it was: pages listed, or "It named no sources". If a real
+    reply does not come in the four lines, the page says so and keeps nothing: look at `askPrompt` and
+    `askParse` first.
   - **On a phone** the "?" of the line stands beside its button, and the Deeper dive line was changed to match,
     so that each of the two lines takes two rows and not three.
   - Left as they were: "Take it to a chat" and the Deeper dive. The three stand in this order at the top of a
@@ -1264,7 +1276,11 @@ section). The encrypted copy still includes Open This First's answers.
   a page that did not change has the same hash, which also shows that nobody else changed the artifact. Then
   `publish_files` with `mode: "patch"`, the `slug`, that `base_version`, and **only the files that changed**
   (`as`: the served name, such as `prism.html`; `path`: the built file in `_artifact/`). The other files and the
-  capabilities are kept; the result lists the capabilities, so check them. The artifact's `index.html` is
+  capabilities are kept; the result lists the capabilities, so check them. **A page that gains a capability:
+  declare first, then publish the code.** `read_declaration` gives what is stored and the live version;
+  `declare_capabilities` takes the whole declaration (anything left out is no longer declared) and that version,
+  and makes a new version with the files carried over; `publish_files` then goes on top of that one. Done this
+  way on 2026-12-29 for `sample` (versions 35 and 36). The artifact's `index.html` is
   the home page inside the few lines of document the Artifact tool wrapped it in. So when `home/index.html`
   changes, read the live `index.html`, keep everything up to and including `<body>`, put the new home page
   after it, close with `</body></html>`, and publish that file as `index.html`.
