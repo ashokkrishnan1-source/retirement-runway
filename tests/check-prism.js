@@ -618,7 +618,7 @@ console.log('--- What each price counts on ---');
   check('page: every line and column of the price box has its note', notes.filter(k => !new RegExp('\\n  ' + k + ': (b|\\(\\)) =>').test(ui)), []);
   check('page: and every one of those notes is used', ['x_fsales', 'x_feps', 'x_range', 'x_ma50', 'x_ma200', 'x_chg', 'x_myp', 'x_cash', 'pricebox'].filter(k => !new RegExp("(tipFor\\(r, |hbs?\\()'" + k + "'").test(ui)), []);
   check('page: the reader\'s prices are kept, and saved in the encrypted copy', /myp: \{\}/.test(ui) && /myp: S\.myp/.test(ui) && /\['track', 'kind', 'own', 'rivals', 'myp'[,\]]/.test(ui), true);
-  check('page: the box names no fair value and no price target', /fair value|price target|analysts' target/i.test(ui.slice(ui.indexOf('function priceBox'), ui.indexOf('/* ---------- research from the filings'))), false);
+  check('page: the box names no fair value and no price target', /fair value|price target|analysts' target/i.test(ui.slice(ui.indexOf('function priceBox'), ui.indexOf('/* ---------- ask Claude:'))), false);
   check('page: Prism suggests no price or strike of its own', /Prism does not suggest a price or a strike/.test(ui), true);
 }
 
@@ -679,6 +679,78 @@ console.log('--- Take it to a chat ---');
   check('page: it can be copied or saved, and has its note', /data-briefcopy=/.test(ui) && /data-briefsave=/.test(ui) && /\n  chat: \(\) =>/.test(ui) && /hb\('chat'\)/.test(ui), true);
   check('page: the brief goes nowhere by itself (no fetch, no request, in the whole page script)', /\bfetch\(|XMLHttpRequest|sendBeacon|new WebSocket/.test(ui.replace(/\/\* VAULT:START[\s\S]*?VAULT:END \*\//, '')), false);
   check('page: the note says nothing checks what a chat says', /nothing checks what it says/.test(ui), true);
+}
+
+console.log('--- Ask Claude ---');
+{ // On the claude.ai link an opened company has a button that asks Claude what the company does and whether its
+  // customers could do without it. These checks hold its rules: asked only at the reader's tap, nothing sent but who
+  // the company is, the answer treated as text from elsewhere, no advice, and nothing of it in any list.
+  const ui = html.slice(html.indexOf('</script>', html.indexOf('<script id="engine">')));
+  const sec = ui.slice(ui.indexOf('/* ---------- ask Claude:'), ui.indexOf('/* ---------- research from the filings'));
+  check('ask: the page has it', sec.length > 3000, true);
+  const one = re => ui.match(re)[0];
+  const A = new Function('esc', 'isDay', 'money', sec.slice(sec.indexOf('const ASK_LINES'), sec.indexOf('/* kept in this browser;')) + '\nreturn {askPrompt, askParse, cleanAbout, ASK_ADVICE, ASK_SAYS, ASK_GONE, httpsUrl, askHost, escA, ASK_LINES};')(
+    new Function(one(/const esc = [^\n]*\n/) + 'return esc;')(), d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d), new Function(one(/const money = [^\n]*\n/) + 'return money;')());
+  // an invented company, with things about it that must not be sent
+  const co = {sym: 'TBVA.X', name: 'Tessel Brook Valves', exchange: 'NYSE', sector: 'Industrials', industry: 'Specialty Machinery', country: 'United States', cap: 1.8e9, price: 41.27, fcf: 9.1e7, rev: 6.6e8, gm: 0.44, roic: 0.19, cik: '1234567'};
+  const pr = A.askPrompt(co);
+  check('ask: Claude is told who the company is', ['Tessel Brook Valves (ticker TBVA.X, listed on NYSE).', 'Sector: Industrials.', 'Industry: Specialty Machinery.', 'Country: United States.', 'Worth about $1.8B on the stock market.'].filter(t => !pr.includes(t)), []);
+  check('ask: and nothing else from the file: no price, no cash, no sales, no margin, no return, no regulator\'s number', ['41.27', '91', '660', '44', '19', '1234567'].filter(t => new RegExp('(^|[^0-9.])' + t.replace('.', '\\.') + '([^0-9]|$)').test(pr.replace('40 words', '').replace('50 words', '').replace('35 words', ''))), []);
+  { const fn = sec.slice(sec.indexOf('function askPrompt(r) {'), sec.indexOf('/* Claude\'s reply, read line by line.'));
+    check('ask: the question reads only who the company is, off the row', [...new Set((fn.match(/\br\.[a-zA-Z0-9_]+/g) || []))].sort(), ['r.cap', 'r.country', 'r.exchange', 'r.industry', 'r.name', 'r.sector', 'r.sym']);
+    check('ask: it reads nothing of the reader\'s: no verdict, note, sign, price or setting', /\bS\.|verdict|myPrices|DATA\b|RESEARCH|chatBrief/.test(fn), false); }
+  check('ask: it asks for four lines by name, and says how long each may be', ['SURE: yes, partly or no', 'DOES: what the company sells, and to whom. One or two sentences, 40 words at most.', 'NEEDED: why its customers might not easily do without it', 'AGAINST: the strongest reason they could do without it'].filter(t => !pr.includes(t)), []);
+  check('ask: it tells Claude not to guess, to say when it does not know, and to give no figures and no view of the shares', ['Do not guess', 'A wrong answer is worse than "no"', 'It is "no" if you do not recognise the company', 'Give no figures. Say nothing on whether the shares are worth owning, and give no price, forecast or rating.', 'so say "might" or "may"'].filter(t => !pr.includes(t)), []);
+  check('ask: the question asks for no recommendation, no price target and no fair value', /recommend|should I|price target|fair value|\bbuy\b|what is it worth/i.test(pr), false);
+  // reading the reply
+  const good = 'SURE: yes\nDOES: It makes valves for water works and sells them to towns.\nNEEDED: A town that loses its supplier might wait months for parts that fit.\nAGAINST: Two larger makers sell valves that fit the same pipes.';
+  check('ask: a plain reply is read', A.askParse(good), {sure: 'yes', does: 'It makes valves for water works and sells them to towns.', need: 'A town that loses its supplier might wait months for parts that fit.', against: 'Two larger makers sell valves that fit the same pipes.'});
+  check('ask: so is one with a line before it, bold names, reference marks and a line that runs on', A.askParse('I looked it up.\n\n**SURE:** Partly.\n**DOES:** It makes valves [1] for water works\nand sells them to towns.\n- NEEDED: Towns might wait months. 【4†source】\nAGAINST: Larger makers.'),
+    {sure: 'partly', does: 'It makes valves for water works and sells them to towns.', need: 'Towns might wait months.', against: 'Larger makers.'});
+  check('ask: "no" is read as not knowing, and a reply without its first line is no answer', [A.askParse('SURE: no').sure, A.askParse('SURE: No, I cannot tell which company is meant.').sure, A.askParse('It makes valves.'), A.askParse(''), A.askParse(null)], ['no', 'no', null, null, null]);
+  // what is kept
+  const kept = A.cleanAbout(Object.assign(A.askParse(good), {at: '2026-12-29', n: 'Tessel Brook Valves', src: [{u: 'https://example.com/a', t: 'Annual report'}, {u: 'http://example.com/b', t: 'not https'}, {u: 'javascript:alert(1)', t: 'x'}, {u: 'https://example.com/"onmouseover="x', t: 'quote'}, {u: 'https://example.com/a', t: 'twice'}, {u: 5}, null, {u: 'https://example.org/c', t: 7}]}));
+  check('ask: an answer is kept with its day, the company it was about and its pages', [kept.at, kept.n, kept.sure, kept.does.length > 10, kept.need.length > 10, kept.against.length > 10], ['2026-12-29', 'Tessel Brook Valves', 'yes', true, true, true]);
+  check('ask: only https pages are kept, each once, with nothing that could break out of a link', kept.src, [{u: 'https://example.com/a', t: 'Annual report'}, {u: 'https://example.org/c', t: ''}]);
+  check('ask: at most six pages, and no text longer than it may be', [A.cleanAbout({at: '2026-12-29', sure: 'yes', does: 'x'.repeat(5000), need: 'y'.repeat(5000), against: 'z'.repeat(5000), n: 'n'.repeat(500), src: Array.from({length: 20}, (_, i) => ({u: 'https://example.com/' + i, t: 't'.repeat(900)}))})].map(o => [o.does.length, o.need.length, o.against.length, o.n.length, o.src.length, o.src[0].t.length])[0], [600, 700, 600, 120, 6, 140]);
+  check('ask: what is not an answer is refused: no known "sure", a part missing, a part that is not text, no day', [A.cleanAbout(null), A.cleanAbout('yes'), A.cleanAbout({at: '2026-12-29', sure: 'certainly', does: 'a', need: 'b'}), A.cleanAbout({at: '2026-12-29', sure: 'yes', does: 'a'}), A.cleanAbout({at: '2026-12-29', sure: 'yes', does: 5, need: 'b'}), A.cleanAbout({at: 'yesterday', sure: 'yes', does: 'a', need: 'b'}), A.cleanAbout({sure: 'no'})], [null, null, null, null, null, null, null]);
+  check('ask: and the least that is one is kept', A.cleanAbout({at: '2026-12-29', sure: 'partly', does: 'a', need: 'b'}), {at: '2026-12-29', n: '', sure: 'partly', does: 'a', need: 'b', against: '', src: []});
+  check('ask: "does not know" keeps no text, whatever came with it', A.cleanAbout({sure: 'no', does: 'It makes valves.', need: 'x', against: 'y', src: [{u: 'https://example.com/a'}], at: '2026-12-29'}), {at: '2026-12-29', n: '', sure: 'no', does: '', need: '', against: '', src: []});
+  check('ask: every mark that could start a tag or end an attribute is escaped before the answer is shown', A.escA('<img src=x onerror="a(1)"> & \'q\''), '&lt;img src=x onerror=&quot;a(1)&quot;&gt; &amp; &#39;q&#39;');
+  check('ask: a page is named by its site', [A.askHost('https://www.example.com/a/b?c=1'), A.askHost('not a link')], ['example.com', '']);
+  check('ask: an answer that reads like advice is not kept', ['Investors should buy before the next report.', 'The shares look undervalued.', 'Analysts have a price target above today.', 'Our fair value is higher.', 'Hold the stock for the long run.'].map(t => A.ASK_ADVICE.test(t)), [true, true, true, true, true]);
+  check('ask: but a company that sells, and customers who buy, are not advice', ['It sells pumps to farms, and its customers buy spare parts for years.', 'Hospitals hold its stock of implants on their shelves.', 'Towns might not easily switch.'].map(t => A.ASK_ADVICE.test(t)), [false, false, false]);
+  check('ask: each reason to hide the button for the visit, and each reason to say "try later", has its words', [['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].filter(k => !A.ASK_GONE[k]), ['rate_limited', 'session_expired', 'refused', 'form', 'advice', 'other'].filter(k => !A.ASK_SAYS[k])], [[], []]);
+  // how the page asks
+  const ask = sec.slice(sec.indexOf('async function aboutAsk(sym, again) {'), sec.indexOf('/* On the claude.ai link the way to ask arrives'));
+  check('ask: Claude is asked in one place only, and only by a tap on the button', [(ui.match(/\bASK\(/g) || []).length, (ui.match(/\baboutAsk\(/g) || []).length, /if \(ak\) \{ aboutAsk\(ak\.dataset\.ask, !!ak\.dataset\.again\); return; \}/.test(ui)], [1, 2, true]);
+  check('ask: nothing asks as the page opens: starting up only finds the way to ask and what it allows', /async function askStart\(\) \{\n  try \{ const f = window\.claude && window\.claude\.use \? await window\.claude\.use\('sample'\) : null; if \(typeof f !== 'function'\) return;\n    let lim = null; try \{ lim = await f\.limits\(\); \} catch \(e\) \{\}\n    ASK = f; ASK_WEB = !!\(lim && lim\.webSearch\); aboutPatchAll\(\); \} catch \(e\) \{ ASK = null; \}\n\}/.test(sec), true);
+  check('ask: a made-up company is never asked about, nor one already being asked about', /if \(!ASK \|\| ASK_OFF \|\| !r \|\| ASKING\[sym\] \|\| DATA\.meta\.example\) return;/.test(ask), true);
+  check('ask: it can be stopped, it searches only where the link allows, and "Ask again" asks afresh', /const ctl = new AbortController\(\), opt = \{signal: ctl\.signal\}; if \(ASK_WEB\) opt\.webSearch = true; if \(again\) opt\.cache = false;/.test(ask) && /if \(ast\) \{ const c = ASKING\[ast\.dataset\.askstop\]; if \(c\) c\.abort\(\); return; \}/.test(ui), true);
+  check('ask: the reply is read, cleaned and tested for advice before it is kept', ask.indexOf('askParse(res && res.text)') > 0 && ask.indexOf('cleanAbout(') > ask.indexOf('askParse(') && ask.indexOf('ASK_ADVICE.test(') > ask.indexOf('cleanAbout(') && ask.indexOf('ABOUT[sym] = a; aboutSave();') > ask.indexOf('ASK_ADVICE.test('), true);
+  check('ask: a "no" from the reader hides the button for the visit, and stopping is not an error', /if \(ASK_GONE\[c\]\) ASK_OFF = ASK_GONE\[c\]; else if \(c !== 'cancelled'\) ASK_ERR\[sym\] = ASK_SAYS\[c\] \|\| ASK_SAYS\.other;/.test(ask), true);
+  check('ask: the page never asks again by itself (no loop, no timer around the question)', /setTimeout|setInterval|while \(|for \(/.test(ask), false);
+  // how the answer is shown
+  const box = sec.slice(sec.indexOf('function askBox(r) {'), sec.indexOf('/* Only this company\'s line or box is drawn again'));
+  check('page: the line sits right under the company\'s name and its cautions, above the two other ways on', /cautionLine\(r\) \+ askBox\(r\) \+ diveLine\(r\) \+ chatBox\(r\);/.test(ui), true);
+  check('page: where the page cannot ask and holds no answer, nothing is shown', /if \(!ASK\) return '<div data-about="' \+ sym \+ '" hidden><\/div>';/.test(box), true);
+  check('page: a made-up company has the button, switched off, and a line that says why', /made \? '<button type="button" class="btn sm" disabled>Ask Claude<\/button>' \+ hb\('ask'\) \+ '<span class="note">With your own file, this asks Claude/.test(box), true);
+  check('page: every word of the answer, and every page it names, is escaped where it is shown', [/<p class="ans">' \+ escA\(a\[x\[0\]\]\) \+ '<\/p>'/.test(box), /<a href="' \+ escA\(x\.u\) \+ '" target="_blank" rel="noopener noreferrer">' \+ escA\(x\.t \|\| host \|\| 'a page'\) \+ '<\/a>'/.test(box), /' \(' \+ escA\(host\) \+ '\)'/.test(box), /', about ' \+ escA\(a\.n\)/.test(box)], [true, true, true, true]);
+  check('page: the three parts have their names, in order', A.ASK_LINES.map(x => x[2]), ['What it does', 'Why its customers might not do without it', 'What could change that']);
+  check('page: under every answer it says an AI wrote it, from where, that nothing checked it and that it is not advice', /Written by Claude, an AI, on /.test(box) && /', after searching the web' : '\. It named no sources, so read it as written from memory'/.test(box) && /Nothing checked it\. An AI can be wrong, and can sound sure when it is/.test(box) && /It is a description to start from, not advice\./.test(box), true);
+  check('page: "does not know" says so and points to the two other ways on', /if \(no\) h \+= '<p class="note">Asked on ' \+ when \+ '\. Claude does not know this company well enough to say, and it is told not to guess\. <b>Take it to a chat<\/b>, just below, lets you dig with your own questions\. <b>Deeper dive<\/b> has its filings read\./.test(box), true);
+  check('page: an answer can be asked for again or forgotten, and forgetting asks twice', /data-again="1">Ask again<\/button>/.test(box) && /data-askdrop="' \+ sym \+ '">Forget it<\/button>/.test(box) && /if \(ad\.dataset\.armed\) \{ delete ABOUT\[ad\.dataset\.askdrop\];[^\n]*\} else \{ ad\.dataset\.armed = '1'; ad\.textContent = 'Press again to forget it'; \}/.test(ui), true);
+  check('page: the box is one the reader can close, and it stays as the reader left it', /data-keep="' \+ esc\(key\) \+ '"' \+ keepOpen\(key, true\)/.test(box) && /key = 'ask:' \+ r\.sym/.test(box), true);
+  check('page: only that company\'s line or box is drawn again when an answer arrives', /document\.querySelectorAll\('\[data-about\]'\)\.forEach\(el => \{ if \(el\.dataset\.about !== sym\) return;/.test(sec) && /el\.replaceWith\(nb\);/.test(sec), true);
+  // where it is kept, and what it touches
+  check('page: answers are kept in this browser, and cleaned again when read back', /cachePut\(\{v: 1, by: ABOUT\}, 'about'\);/.test(sec) && /cacheGet\('about'\)/.test(ui) && /const a = SYMOK\.test\(k\) \? cleanAbout\(ab\.by\[k\]\) : null; if \(a\) ABOUT\[k\] = a;/.test(ui), true);
+  check('page: they are not in the saved settings, so not in the encrypted copy', /about|ABOUT/.test(one(/const blank = \(\) => \(\{[^\n]*\n/)), false);
+  check('page: the answer plays no part in any list, order or brief: outside its own part it is only read back as the page opens and forgotten at a tap', (ui.replace(sec, '').match(/\bABOUT\b/g) || []).length, 2);
+  check('engine: it knows nothing of the question or the answer', /\bABOUT\b|\bASK\b|askPrompt|claude\.use/.test(eng), false);
+  check('page: it has its note, which says what is sent, what it uses and that nothing checks it', /\n  ask: \(\) =>/.test(ui) && /hb\('ask'\)/.test(box) && /<b>What is sent\.<\/b> Who the company is: its name, symbol, exchange, sector, industry, country and market value\. Nothing else from your file, and nothing about you/.test(ui) && /Each answer takes a little of your own Claude allowance/.test(ui) && /But nothing checks what it writes: open a source before you rely on a line\./.test(ui), true);
+  check('page: "How this works" says it is the one place the page reaches outside the browser, and only at a tap', /It is the one place where this page reaches outside your browser, and it does so only when you press the button, for one company\./.test(ui), true);
+  check('page: the page still makes no request of its own (no fetch, no socket)', /\bfetch\(|XMLHttpRequest|sendBeacon|new WebSocket/.test(ui.replace(/\/\* VAULT:START[\s\S]*?VAULT:END \*\//, '')), false);
+  check('page: nowhere does it still say that Prism has no AI or sends nothing anywhere', /Prism has no AI|has no AI\b|Prism sends nothing anywhere/.test(html), false);
 }
 
 console.log('--- The premium desk ---');
@@ -1028,7 +1100,7 @@ console.log('--- A company\'s page ---');
   check('page: the five questions have their note', /\n  five: \(\) => '<p><b>The five questions\.<\/b>/.test(ui), true);
   check('page: a company the five questions are not asked of has no such box', /if \(!r\.scored\) return '';/.test(five), true);
   // cautions: a line of tags under the name, each opening its note, in place of a tile of sentences
-  check('page: cautions are a line of tags under the company\'s name, before anything else', /cautionLine\(r\) \+ diveLine\(r\) \+ chatBox\(r\)/.test(lay) && /<span class="note">Check first:<\/span>' \+ fl\.map\(f => tag\(SEVERE\[f\] \? 'warn' : 'mute', 'f_' \+ f, FL\[f\]\[0\], r\)\)/.test(lay), true);
+  check('page: cautions are a line of tags under the company\'s name, before anything else', /cautionLine\(r\) \+ askBox\(r\) \+ diveLine\(r\) \+ chatBox\(r\)/.test(lay) && /<span class="note">Check first:<\/span>' \+ fl\.map\(f => tag\(SEVERE\[f\] \? 'warn' : 'mute', 'f_' \+ f, FL\[f\]\[0\], r\)\)/.test(lay), true);
   check('page: each caution has its note', /Object\.keys\(FL\)\.forEach\(f => \{ HELP\['f_' \+ f\] = \(\) => '<p><b>' \+ FL\[f\]\[0\] \+ '\.<\/b> ' \+ FL\[f\]\[1\]/.test(ui), true);
   check('page: the tile "Check before trusting the numbers" is gone', /Check before trusting the numbers/.test(ui), false);
   // a company that is only small, on a moonshot list: the moonshot box is what the reader came for

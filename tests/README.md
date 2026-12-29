@@ -59,7 +59,15 @@ what analysts expect. A check holds that none of it moves a company on or off
 any list. The same goes for the two cautions (a profit lifted by a tax credit, a
 latest quarter that turned down), and the brief that an opened company prepares
 for an AI chat is held to its rules: it leaves out the reader's verdict and
-notes, asks for sources, asks for no recommendation, and is sent nowhere.
+notes, asks for sources, asks for no recommendation, and goes nowhere by itself.
+The button "Ask Claude" is held to its rules as well, with its own functions
+run on an invented company and on replies written for the test: the question
+names the company and carries no other figure from the file and nothing of the
+reader's; a reply is read only in the four lines asked for; what is kept is
+cut to the shapes the page knows, with https links only and every word escaped;
+a reply that reads like advice is not kept; Claude is asked from the button's
+tap and from nowhere else, never as the page opens and never again by itself;
+and the answer plays no part in any list, order or brief.
 The moonshot lists are checked on an invented company: the four tests every
 moonshot must pass, each at its mark; the six ways in, each at its marks, with
 the three signs of "turning the corner" one by one and the nine marks of

@@ -170,7 +170,8 @@ details.fold>summary .gist{margin-left:6px;font:400 13px var(--body);color:var(-
 .fold ul.find{margin:0;padding-left:18px;font-size:13.5px;color:var(--fg);display:flex;flex-direction:column;gap:8px;max-width:86ch}
 .fold ul.find .bq{display:block;margin-top:2px;padding-left:10px;border-left:2px solid var(--line);font-size:12.5px;color:var(--fg2)}
 .fold ul.find a,.fold .srcs a{color:var(--accent)}
-.fold .srcs{font-size:12.5px;color:var(--fg2);max-width:86ch}
+.fold .srcs{font-size:12.5px;color:var(--fg2);max-width:86ch;overflow-wrap:anywhere}
+.fold p.ans{font-size:14px;color:var(--fg);max-width:80ch;margin:0;overflow-wrap:anywhere}
 /* "What is the price counting on?": a short ladder of prices, one row each, with what that price needs and what it
    would earn. On a phone each row stacks, and each figure carries its own name. */
 .ladw{max-width:880px}
@@ -2017,8 +2018,8 @@ const CTL = [['gate', 'Sector rank needed for a yes (0 to 100)', 1], ['q_roic', 
 const blank = () => ({v: 2, controls: {}, noMining: false, leaveOut: '', verdicts: {}, hist: null, mine: {}, tierB: false, card: null, track: {}, kind: {}, own: {}, rivals: {}, myp: {}, rng: {}, puts: {}, noCountry: '', queue: {}, qd: false, ui: {pool: 'main', need: GK.slice(), slack: 0, list: 'sale', hideWarn: true, showRej: false, sort: 'auto', page: 0}});
 let S = blank(), DATA = null, RES = null, BY = {}, NEW = new Set(), OPEN = null, FIND = '', C = CONTROLS;
 let PEERS = {};        /* the companies of each industry, for "How well is it run?" (the engine's peerGroups) */
-/* What a reader found in companies' filings: {made, briefs: {symbol: brief}}, from a research file. Prism has no AI
-   and reads no filing itself; it shows this file, and works without it. Kept in this browser beside the screener file. */
+/* What a reader found in companies' filings: {made, briefs: {symbol: brief}}, from a research file. Prism reads no
+   filing itself; it shows this file, and works without it. Kept in this browser beside the screener file. */
 let RESEARCH = null;
 const briefOf = r => (RESEARCH && RESEARCH.briefs && RESEARCH.briefs[r.sym]) || null;
 /* Raised whenever a change to the rules moves companies on or off the A-list by itself (2: banks and insurers are
@@ -2355,17 +2356,24 @@ const HELP = {
     '<p>The typical company is the hand everyone in the industry was dealt. A company far ahead of it in a hard industry has done more than one a little ahead in an easy one.</p>' +
     '<p>Prism picks the ' + C.rivals_n + ' companies nearest in size as rivals. Type other symbols to choose your own. Industry labels are the data provider\'s and can be rough.</p><p>These are one year\'s figures and five-year averages. They are facts to weigh, not a score.</p>',
   research: () => '<p><b>Research from the filings.</b> Some questions cannot be answered from a download: who a company\'s rivals are and what they say of it, what its managers did with its cash over ten years, how they pay themselves.</p>' +
-    '<p>The answers are in the annual report and the proxy statement, which companies file with the regulator. Reading them takes a reader, and Prism has no AI. So the reading is done outside this page, by Claude, and comes back as a research file that Prism shows.</p>' +
+    '<p>The answers are in the annual report and the proxy statement, which companies file with the regulator. Reading them takes a reader, and Prism cannot fetch or read a filing. So the reading is done outside this page, by Claude, and comes back as a research file that Prism shows.</p>' +
     '<p><b>Deeper dive</b>, at the top of an opened company, puts it in the queue. On your claude.ai link the queue is kept online, in a part only you can read: say "read my queue" in a Claude Code session for these tools, and the research arrives here by itself. Anywhere else, press <b>Download the queue</b>, hand the file over, and <b>Load a research file</b> when it comes back.</p>' +
     '<p>Every finding carries the passage it rests on, copied from the filing, with a link. A program checked each passage against the filing; a finding whose passage was not there was thrown away. It is still an AI reading: check what matters to you. It is research, not advice.</p>',
-  chat: () => '<p><b>Take it to a chat.</b> Prism works from one file and has no AI. So there are things it cannot tell you: why a price fell, what a company\'s rivals are doing, whether its managers are any good.</p>' +
+  ask: () => '<p><b>Ask Claude.</b> A file of figures cannot say what a company does, or whether its customers could do without it. Claude, an AI, can say what it knows. This button asks it for you, here on the page.</p>' +
+    '<p>The answer has three short parts: what the company does, why its customers might not easily do without it, and the strongest reason they could. They describe a possibility. They are not a finding.</p>' +
+    '<p><b>Where it comes from.</b> ' + (ASK_WEB ? 'Claude may search the web first, and Prism lists the pages it found so that you can open them.' : 'Here Claude answers from memory, with no sources, and its memory stops months before today.') + ' It does not see your file, and it does not read the company\'s filings the way a <b>Deeper dive</b> does.</p>' +
+    '<p><b>What is sent.</b> Who the company is: its name, symbol, exchange, sector, industry, country and market value. Nothing else from your file, and nothing about you: no verdict, no notes, no prices of your own.' + (ASK_WEB ? ' If Claude searches, the company\'s name goes to a search engine, as it would if you looked it up yourself.' : '') + '</p>' +
+    '<p><b>What it uses.</b> Each answer takes a little of your own Claude allowance, as a message in a chat would, and more when Claude searches. The first time, Claude asks whether this page may do that. Prism asks only when you press the button, one company at a time, and keeps the answer in this browser, so that a company is not asked about twice.</p>' +
+    '<p><b>How far to trust it.</b> An AI can be wrong, and can sound sure when it is. Claude is told to say so when it does not know a company, and not to guess. But nothing checks what it writes: open a source before you rely on a line.</p>' +
+    '<p>To dig further with your own questions, use <b>Take it to a chat</b>. To have its filings read and every passage checked, use <b>Deeper dive</b>. This answer changes no list, no test and no order, and it is not advice.</p>',
+  chat: () => '<p><b>Take it to a chat.</b> Prism works from one file. So there are things it cannot tell you: why a price fell, what a company\'s rivals are doing, whether its managers are any good.</p>' +
     '<p>An AI chat can dig into those with you, if it has somewhere to start. This box holds a brief in plain text: it asks the chat for a deep dive on the company, and hands over what Prism found. Copy it, paste it into ChatGPT, Claude or another AI chat, and ask what you like after that.</p>' +
     '<p>The brief asks two things first. <b>Why does this company need to exist?</b> Who pays it and what they would lose without it, what they would use instead, and who keeps the profit. <b>Why could it be compelling, and what would make that wrong?</b> What has changed, who it is up against, what would have to be true, who runs it, and what would show the case right or wrong. Then come the questions your own file points at: a price that fell after results, a quarter that turned down, heavy stock pay.</p>' +
     '<p>If you already pay for a chat it costs nothing more, and it can look at the news and the latest results. But nothing checks what it says. Ask for its sources, and look up the figures that matter in the company\'s own reports.</p>' +
     '<p><b>Deeper dive</b> is the other way on. It is slower and uses your Claude plan, but every finding comes back to this page with the passage it rests on, checked against the filing.</p>' +
-    '<p>Prism sends nothing anywhere: you carry the text over yourself. It leaves out your verdict and your notes.</p>',
+    '<p>The brief goes nowhere by itself: you carry the text over yourself. It leaves out your verdict and your notes.</p>',
   dive: () => '<p><b>Deeper dive.</b> Puts this company in the queue to have its annual report and proxy statement read: where it stands among its rivals, what its managers did with its cash, how they pay themselves.</p>' +
-    '<p>Prism cannot read them itself: it has no AI. Claude reads the queue in a Claude Code session for these tools, when you say "read my queue". What it finds comes back to this page: a box called "Where does it stand?", and more in the two boxes on management.</p>' +
+    '<p>Prism cannot fetch or read a filing itself. Claude reads the queue in a Claude Code session for these tools, when you say "read my queue". What it finds comes back to this page: a box called "Where does it stand?", and more in the two boxes on management.</p>' +
     '<p>A reading takes about a quarter of an hour a company and uses your Claude plan. So queue the few companies you are close to acting on, not a whole list.</p>' +
     '<p><b>Read again</b> queues a company that was read before, for when a newer annual report is out. It is an AI reading, with every passage checked against the filing. It is research, not advice.</p>',
   stand: () => '<p><b>Where does it stand?</b> What a reader found in the company\'s own annual report, and in its rivals\' reports: what it does, where it says it stands, who it names as rivals, who names it, and what worries it.</p>' +
@@ -3625,8 +3633,8 @@ function moonPatch() {
    The owner's direction of 2026-11-28: Prism should take him as far as a file can, at no cost, and he digs on from
    there in a chat with an AI he already pays for. So an opened company can hand itself over: one block of plain text
    with what Prism found (its own figures, dated) and the questions Prism cannot answer, chosen by what it found. He
-   copies it and pastes it into the chat. Prism has no AI and sends nothing anywhere: the text is put together here,
-   from the file. What goes in: this company's figures and the prices he typed. What stays out: his verdict and notes. */
+   copies it and pastes it into the chat. The brief is made with no AI and goes nowhere by itself: the text is put
+   together here, from the file. What goes in: this company's figures and the prices he typed. What stays out: his verdict and notes. */
 function chatBrief(r) {
   const L = [], li = t => L.push('- ' + t), sec = t => L.push('', t);
   const graded = !!(r.a && r.a.lender), bank = r.lane === 'financial', T = r.a ? r.a.t : null, nf = 'no figure in my file';
@@ -3796,6 +3804,136 @@ function pricePatch(sym) {
   /* the brief for a chat names the reader's prices, so its text is brought up to date as well */
   document.querySelectorAll('textarea[data-brief]').forEach(ta => { if (ta.dataset.brief === sym) ta.value = chatBrief(r); });
 }
+/* ---------- ask Claude: what the company does, and whether its customers could do without it ----------
+   The owner asked on 2026-12-29: "Why don't we enrich it by connecting to AI? From here through an API or send it back
+   to Claude chat? I would like a short summary about the company, what makes it (potentially) indispensable".
+   On the claude.ai link a page may ask Claude itself, on the reader's own Claude account, and where the link offers
+   it Claude may search the web first and hand back the pages it found. So an opened company has a button, Ask Claude.
+     - Only at the reader's own tap, one company at a time. Never as the page loads, never for a whole list.
+     - What is sent is who the company is and nothing else: name, symbol, exchange, sector, industry, country and
+       market value. No other figure from the file, and nothing of the reader's (no verdict, note, sign or price).
+     - The answer is text from elsewhere: only the shapes this page knows are kept (cleanAbout), every word is
+       escaped, and a link is made only to an https address.
+     - It is kept in this browser, beside the file and the research, so that a company is not asked about twice.
+     - It feeds no test, list or order. Prism says with it that an AI wrote it and that nothing checked it.
+   Anywhere else (the standalone site, a page opened on its own) there is no way to ask, and nothing is shown. */
+let ASK = null, ASK_WEB = false, ASK_OFF = '';      /* the way to ask; whether Claude may search; why asking stopped for this visit */
+const ABOUT = {}, ASKING = {}, ASK_ERR = {};          /* by symbol: what Claude wrote, a question on its way, why the last one failed */
+const ASK_LINES = [['does', 'DOES', 'What it does'], ['need', 'NEEDED', 'Why its customers might not do without it'], ['against', 'AGAINST', 'What could change that']];
+const ASK_SAYS = {rate_limited: 'Claude is taking no more questions from this page for now, or you have reached your usage limit. Try again later.',
+  session_expired: 'Sign in to Claude again, then ask once more.', refused: 'Claude declined to answer about this company.',
+  form: 'Claude\'s answer did not come in the form Prism asked for, so it was not kept. Ask again.',
+  advice: 'Claude\'s answer read like advice, so it was not kept. Ask again.', other: 'No answer came. Ask again in a moment.'};
+const ASK_GONE = {not_granted: 'Asking Claude is off for this visit: you did not allow it. Load the page again to be asked once more.',
+  sampling_disabled: 'Asking Claude is not available for your account here.', not_declared: 'Asking Claude is not available on this page just now.',
+  capability_disabled: 'Asking Claude is not available in this view.', capability_removed: 'Asking Claude is not available in this view.'};
+const ASK_ADVICE = /\b(buy|sell|hold) (the |these |this |its )?(shares?|stock)\b(?! of\b)|\bundervalued\b|\bovervalued\b|\bprice target\b|\bfair value\b|\bwe recommend\b|\bshould (buy|sell|invest|own)\b/i;
+const escA = s => esc(s).replace(/'/g, '&#39;');
+const httpsUrl = u => typeof u === 'string' && u.length <= 500 && /^https:\/\/[^\s"'<>\\]+$/.test(u) ? u : null;
+const askHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+/* What goes to Claude: who the company is, what is wanted back, and the rules. Nothing else from the file, nothing
+   of the reader's. */
+function askPrompt(r) {
+  const who = (r.name || r.sym) + ' (ticker ' + r.sym + (r.exchange ? ', listed on ' + r.exchange : '') + ').' + (r.sector ? ' Sector: ' + r.sector + '.' : '') + (r.industry ? ' Industry: ' + r.industry + '.' : '') +
+    (r.country ? ' Country: ' + r.country + '.' : '') + (r.cap > 0 ? ' Worth about ' + money(r.cap) + ' on the stock market.' : '');
+  return ['I am researching a listed company and want a short, plain account of it. I am not an expert.', '', 'THE COMPANY', who, '', 'WHAT I WANT', 'Reply with these four lines and nothing else:',
+    'SURE: yes, partly or no',
+    'DOES: what the company sells, and to whom. One or two sentences, 40 words at most.',
+    'NEEDED: why its customers might not easily do without it: what they would lose if it closed tomorrow, and what keeps them from switching. One or two sentences, 50 words at most.',
+    'AGAINST: the strongest reason they could do without it: what they would use instead, or what could replace it. One sentence, 35 words at most.',
+    '', 'RULES',
+    '- If you can search the web, look the company up first: its own website and its latest annual report before anything else.',
+    '- SURE is "yes" only if you are confident that you have the right company and that the three answers rest on facts you know or found. It is "partly" if you know roughly what it does but not its customers or its rivals. It is "no" if you do not recognise the company, cannot tell which company is meant, or would be guessing: then write the SURE line and nothing more.',
+    '- Do not guess, and do not fill a gap with what companies of this kind usually do. A wrong answer is worse than "no".',
+    '- NEEDED is a possibility, so say "might" or "may". If nothing suggests that its customers need it, say so.',
+    '- Give no figures. Say nothing on whether the shares are worth owning, and give no price, forecast or rating.',
+    '- No praise such as "leading" or "world-class": say what the company does instead.',
+    '- Plain words and short sentences. No lists, no links, no reference marks, no formatting.'].join('\n');
+}
+/* Claude's reply, read line by line. Anything before the first of the four names is ignored; a line that runs on is
+   joined to its name. No "SURE" line, no answer. */
+function askParse(text) {
+  const got = {}; let k = null;
+  String(text || '').replace(/\r/g, '').split('\n').forEach(line => { const t = line.replace(/\*+|`+/g, '').replace(/^\s*(?:[#>•-]+\s*)+/, '').trim(), m = /^(SURE|DOES|NEEDED|AGAINST)\s*:\s*(.*)$/i.exec(t);
+    if (m) { k = m[1].toUpperCase(); got[k] = m[2]; } else if (k && t) got[k] += ' ' + t; });
+  const tidy = x => String(x || '').replace(/\[\d+\]|【[^】]*】/g, '').replace(/\s+/g, ' ').trim(), w = tidy(got.SURE).toLowerCase();
+  const sure = /^yes\b/.test(w) ? 'yes' : /^part/.test(w) ? 'partly' : /^no\b/.test(w) ? 'no' : null;
+  return sure ? {sure, does: tidy(got.DOES), need: tidy(got.NEEDED), against: tidy(got.AGAINST)} : null;
+}
+/* An answer as it is kept and as it is read back: only the shapes this page knows, each no longer than it may be. */
+function cleanAbout(a) {
+  if (!a || typeof a !== 'object' || !['yes', 'partly', 'no'].includes(a.sure) || !isDay(a.at)) return null;
+  const str = (x, n) => { const t = typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : ''; return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  const o = {at: a.at, n: str(a.n, 120), sure: a.sure, does: '', need: '', against: '', src: []};
+  if (a.sure === 'no') return o;
+  o.does = str(a.does, 600); o.need = str(a.need, 700); o.against = str(a.against, 600);
+  if (!o.does || !o.need) return null;
+  (Array.isArray(a.src) ? a.src : []).forEach(x => { const u = x && httpsUrl(x.u); if (u && o.src.length < 6 && !o.src.some(y => y.u === u)) o.src.push({u, t: str(x.t, 140)}); });
+  return o;
+}
+/* kept in this browser; when there are very many, the oldest go */
+function aboutSave() {
+  const ks = Object.keys(ABOUT); if (ks.length > 500) ks.sort((x, y) => (ABOUT[x].at || '') < (ABOUT[y].at || '') ? -1 : 1).slice(0, ks.length - 500).forEach(k => { delete ABOUT[k]; });
+  cachePut({v: 1, by: ABOUT}, 'about');
+}
+/* The line at the top of an opened company that offers to ask, and the box that holds the answer once there is one.
+   The box is open when it is first drawn: it says what the company is, which is what a reader wants before the
+   figures. Where the page cannot ask and holds no answer, an empty mark keeps the place. */
+function askBox(r) {
+  const sym = esc(r.sym), a = ABOUT[r.sym], busy = !!ASKING[r.sym], err = ASK_ERR[r.sym], made = !!DATA.meta.example, key = 'ask:' + r.sym;
+  const wait = '<span class="note" role="status">Asking Claude' + (ASK_WEB ? ', who may search the web first' : '') + '. It can take a minute.</span><button type="button" class="btn sm" data-askstop="' + sym + '">Stop</button>';
+  if (!a) {
+    if (busy) return '<div class="row" data-about="' + sym + '">' + wait + '</div>';
+    if (ASK_OFF) return '<div class="row" data-about="' + sym + '"><span class="note">' + ASK_OFF + '</span></div>';
+    if (!ASK) return '<div data-about="' + sym + '" hidden></div>';
+    return '<div class="row" data-about="' + sym + '">' + (made ? '<button type="button" class="btn sm" disabled>Ask Claude</button>' + hb('ask') + '<span class="note">With your own file, this asks Claude what the company does and why its customers might not do without it.</span>'
+      : '<button type="button" class="btn sm" data-ask="' + sym + '">Ask Claude</button>' + hb('ask') + '<span class="note">' + (err ? esc(err) : 'What the company does, and why its customers might not do without it.') + '</span>') + '</div>';
+  }
+  const web = a.src.length > 0, no = a.sure === 'no', when = esc(day(a.at)) + (a.n && a.n !== (r.name || '') ? ', about ' + escA(a.n) : '');
+  let h = '<details class="dbox fold" data-about="' + sym + '" data-keep="' + esc(key) + '"' + keepOpen(key, true) + '><summary>Why does it need to exist?' + hb('ask') + '<span class="gist">' + (busy ? 'Asking Claude again' : no ? 'Claude could not say' : 'Claude\'s answer of ' + esc(day(a.at)) + (web ? '' : ', with no sources')) + '</span></summary>';
+  /* "does not know" is an answer too: it is kept, so that the company is not asked about again by mistake */
+  if (no) h += '<p class="note">Asked on ' + when + '. Claude does not know this company well enough to say, and it is told not to guess. <b>Take it to a chat</b>, just below, lets you dig with your own questions. <b>Deeper dive</b> has its filings read.</p>';
+  else { if (a.sure === 'partly') h += '<p class="note"><span class="pill warn">Partly sure</span> Claude says it knows this company only roughly. Read this as a first guess.</p>';
+    ASK_LINES.forEach(x => { if (a[x[0]]) h += '<h5>' + x[2] + '</h5><p class="ans">' + escA(a[x[0]]) + '</p>'; });
+    if (web) h += '<p class="srcs">Pages Claude found: ' + a.src.map(x => { const host = askHost(x.u); return '<a href="' + escA(x.u) + '" target="_blank" rel="noopener noreferrer">' + escA(x.t || host || 'a page') + '</a>' + (x.t && host ? ' (' + escA(host) + ')' : ''); }).join(' · ') + '</p>';
+    /* no pages came back: Claude did not search, or named nothing it used. Either way it is to be read as memory. */
+    h += '<p class="note">Written by Claude, an AI, on ' + when + (web ? ', after searching the web' : '. It named no sources, so read it as written from memory') + '. Nothing checked it. An AI can be wrong, and can sound sure when it is' + (web ? ': open a source before you rely on a line.' : '.') + ' It is a description to start from, not advice.</p>'; }
+  h += '<div class="row">' + (busy ? wait : (ASK && !ASK_OFF && !made ? '<button type="button" class="btn sm" data-ask="' + sym + '" data-again="1">Ask again</button>' : '') + '<button type="button" class="btn sm" data-askdrop="' + sym + '">Forget it</button>' + (err ? '<span class="note">' + esc(err) + '</span>' : '')) + '</div>';
+  return h + '</details>';
+}
+/* Only this company's line or box is drawn again, wherever it is on show, so that a verdict being written lower down
+   is not lost. The answer arrives above what the reader may be reading by then, so that part keeps its place. */
+function aboutPatch(sym) {
+  const r = BY[sym]; if (!r) return;
+  document.querySelectorAll('[data-about]').forEach(el => { if (el.dataset.about !== sym) return;
+    const tmp = document.createElement('div'); tmp.innerHTML = askBox(r); const nb = tmp.firstElementChild; if (!nb) return;
+    if (popFor && el.contains(popFor)) hideHelp();
+    const below = el.nextElementSibling, y0 = below ? below.getBoundingClientRect().top : 0;
+    el.replaceWith(nb);
+    if (below && y0 < 0) { const dy = below.getBoundingClientRect().top - y0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); } });
+}
+function aboutPatchAll() { const seen = {}; document.querySelectorAll('[data-about]').forEach(el => { seen[el.dataset.about] = 1; }); Object.keys(seen).forEach(aboutPatch); }
+/* One question to Claude, about one company. The reader pressed the button; nothing else calls this. */
+async function aboutAsk(sym, again) {
+  const r = BY[sym]; if (!ASK || ASK_OFF || !r || ASKING[sym] || DATA.meta.example) return;
+  const ctl = new AbortController(), opt = {signal: ctl.signal}; if (ASK_WEB) opt.webSearch = true; if (again) opt.cache = false;
+  ASKING[sym] = ctl; delete ASK_ERR[sym]; aboutPatch(sym);
+  try { const res = await ASK(askPrompt(r), opt), p = askParse(res && res.text);
+    const a = p ? cleanAbout(Object.assign(p, {at: today(), n: r.name || '', src: (res && Array.isArray(res.sources) ? res.sources : []).map(x => ({u: x && x.url, t: x && x.title}))})) : null;
+    if (!a) ASK_ERR[sym] = ASK_SAYS.form;
+    else if (ASK_ADVICE.test(a.does + ' ' + a.need + ' ' + a.against)) ASK_ERR[sym] = ASK_SAYS.advice;
+    else { ABOUT[sym] = a; aboutSave(); } }
+  catch (e) { const c = e && e.code;
+    if (ASK_GONE[c]) ASK_OFF = ASK_GONE[c]; else if (c !== 'cancelled') ASK_ERR[sym] = ASK_SAYS[c] || ASK_SAYS.other; }
+  delete ASKING[sym];
+  if (ASK_OFF) aboutPatchAll(); else aboutPatch(sym);
+}
+/* On the claude.ai link the way to ask arrives a moment after the page: the lines already on show are then drawn again. */
+async function askStart() {
+  try { const f = window.claude && window.claude.use ? await window.claude.use('sample') : null; if (typeof f !== 'function') return;
+    let lim = null; try { lim = await f.limits(); } catch (e) {}
+    ASK = f; ASK_WEB = !!(lim && lim.webSearch); aboutPatchAll(); } catch (e) { ASK = null; }
+}
 /* ---------- research from the filings ---------- */
 /* A research file is made outside this page (tools/research in the repository): filings fetched from the regulator,
    read by an AI, every passage checked against the filing by a program. The page treats it as text from elsewhere:
@@ -3864,8 +4002,8 @@ function standBox(r) {
   return h + briefFoot(b, r) + '</details>';
 }
 /* ---------- the queue: companies waiting to have their filings read ----------
-   "Deeper dive", at the top of an opened company, asks for its filings to be read. Prism cannot do that: it has no AI
-   and cannot fetch a filing. So the company goes into a queue, S.queue = {symbol: {at, e}} (when it was asked, and
+   "Deeper dive", at the top of an opened company, asks for its filings to be read. Prism cannot do that: it cannot
+   fetch a filing, and the one question it can put to an AI (Ask Claude) is not a reading. So the company goes into a queue, S.queue = {symbol: {at, e}} (when it was asked, and
    what a reader needs to find its filings: names and the regulator's numbers, no figures from the file), and something
    outside this page picks the queue up. Two ways:
      a file    "Download the queue" saves the reading list, and the research comes back as a research file.
@@ -3907,11 +4045,12 @@ function diveLine(r) {
   const b = briefOf(r), q = S.queue[r.sym], sym = esc(r.sym);
   let h = '<div class="row" data-diverow="' + sym + '">';
   if (q) h += '<span class="pill new">In the queue</span><span class="note">Waiting to be read since ' + esc(day(q.at.slice(0, 10))) + '.</span><button type="button" class="btn sm" data-dive="' + sym + '" data-off="1">Take it out</button>';
-  else if (DATA.meta.example) h += '<button type="button" class="btn sm" disabled>Deeper dive</button><span class="note">With your own file, this puts the company in the queue to have its filings read.</span>';
-  else if (!canRead(r)) h += '<button type="button" class="btn sm" disabled>Deeper dive</button><span class="note">Your file gives no regulator\'s number for this company, so its filings cannot be fetched.</span>';
+  else if (DATA.meta.example) h += '<button type="button" class="btn sm" disabled>Deeper dive</button>' + hb('dive') + '<span class="note">With your own file, this puts the company in the queue to have its filings read.</span>';
+  else if (!canRead(r)) h += '<button type="button" class="btn sm" disabled>Deeper dive</button>' + hb('dive') + '<span class="note">Your file gives no regulator\'s number for this company, so its filings cannot be fetched.</span>';
   else if (b) h += '<span class="pill good">Read' + (b.read ? ' ' + esc(day(b.read)) : '') + '</span>' + (briefStale(b, r) ? '<span class="pill warn">A newer annual report is out</span>' : '') + '<button type="button" class="btn sm" data-dive="' + sym + '">Read again</button>';
-  else h += '<button type="button" class="btn sm" data-dive="' + sym + '">Deeper dive</button><span class="note">Have its annual report and proxy statement read.</span>';
-  return h + hb('dive') + '</div>';
+  else h += '<button type="button" class="btn sm" data-dive="' + sym + '">Deeper dive</button>' + hb('dive') + '<span class="note">Have its annual report and proxy statement read.</span>';
+  /* the "?" stands beside the button where the line starts with one, so that on a phone the line is two rows, not three */
+  return h + (q || b ? hb('dive') : '') + '</div>';
 }
 /* The queue goes to the store whole, one write at a time; a change made while one is on its way is sent after it. */
 let deskBusy = false, deskAgain = false;
@@ -3962,7 +4101,7 @@ async function deskStart() {
 function drawResearch() {
   const b = RESEARCH && RESEARCH.briefs ? Object.keys(RESEARCH.briefs).sort() : [], latest = b.map(s => RESEARCH.briefs[s].read).filter(Boolean).sort().pop(), q = Object.keys(S.queue).sort();
   $('resNote').textContent = b.length ? 'Research on ' + b.length + (b.length === 1 ? ' company is loaded: ' : ' companies is loaded: ') + b.slice(0, 30).join(', ') + (b.length > 30 ? ' and ' + (b.length - 30) + ' more' : '') + '.' + (latest ? ' Last read ' + day(latest) + '.' : '') + ' Open a company to see it.'
-    : 'Who a company\'s rivals are, what its managers did with its cash over ten years and how they pay themselves are in its filings, not in a download. Prism cannot read them: it has no AI. A reader can, and Prism shows what comes back.';
+    : 'Who a company\'s rivals are, what its managers did with its cash over ten years and how they pay themselves are in its filings, not in a download. Prism cannot fetch or read a filing. A reader can, and Prism shows what comes back.';
   $('resQueue').innerHTML = (q.length ? '<p class="note" style="margin-bottom:6px"><b>In the queue (' + q.length + ')</b>, waiting to be read:</p><div class="row" style="margin-bottom:6px">' + q.map(s => '<span class="qchip">' + esc(s) + '<button type="button" data-dive="' + esc(s) + '" data-off="1" aria-label="Take ' + esc(s) + ' out of the queue" title="Take it out of the queue">×</button></span>').join('') + '</div>'
       : DATA.meta.example ? '<p class="note">These are made-up companies, so there is nothing to read. With your own file, <b>Deeper dive</b> at the top of an opened company puts it in the queue.</p>'
       : '<p class="note">The queue is empty. To have a company\'s filings read, open the company and press <b>Deeper dive</b>.</p>') +
@@ -4098,7 +4237,7 @@ function cautionLine(r) {
 function detailHTML(r) {
   const v = S.verdicts[r.sym] || {}, lead = LEAD(viewNow()), first = LEADS[lead], small = r.aside === 'micro';
   const box = {trade: () => tradeBox(r, lead === 'prem'), moon: () => moonBox(r, lead === 'moon'), a: () => aBox(r, lead === 'a'), price: () => priceBox(r), prem: () => premBox(r), put: () => putBox(r), signs: () => signBox(r), run: () => runBox(r), owners: () => ownBox(r), stand: () => standBox(r), q5: () => fiveBox(r, lead === 'q5')};
-  let h = '<div style="display:flex;flex-direction:column;gap:10px"><div><b>' + esc(r.sym) + '</b> · ' + esc(r.name || '') + ' · ' + esc(r.sector || '') + (r.industry ? ', ' + esc(r.industry) : '') + ' · ' + money(r.cap) + ' market value · ' + price(r.price) + ' a share</div>' + cautionLine(r) + diveLine(r) + chatBox(r);
+  let h = '<div style="display:flex;flex-direction:column;gap:10px"><div><b>' + esc(r.sym) + '</b> · ' + esc(r.name || '') + ' · ' + esc(r.sector || '') + (r.industry ? ', ' + esc(r.industry) : '') + ' · ' + money(r.cap) + ' market value · ' + price(r.price) + ' a share</div>' + cautionLine(r) + askBox(r) + diveLine(r) + chatBox(r);
   /* a company Prism sets aside says so before anything else; one that is only small, and on a moonshot list, says it
      where the five questions would be, because there the moonshot box is what the reader came for */
   const aside = r.scored ? '' : '<div class="dbox" data-aside="' + esc(r.sym) + '"><h4><span class="pill mute">Set aside</span>' + ASIDE[r.aside] + '</h4><p class="note">' + (small ? 'Its market value is under ' + money(C.size_min) + ', the smallest size asked the five questions, so it has no sector ranks and no entry ceiling.' + (RES.can.moon ? ' The moonshot lists reach down to ' + money(C.ms_min) + '.' : '') : ASIDE_WHY[r.aside]) + '</p></div>';
@@ -4232,7 +4371,7 @@ function drawControls() {
 function drawHow() {
   const y0 = 1 / annuity(0, C.exp_r, C.exp_gT, C.exp_N), y10 = 1 / annuity(0.10, C.exp_r, C.exp_gT, C.exp_N);
   $('how').innerHTML =
-    '<div><b>What it does.</b> Prism reads one screener download with a row for every listed company. It grades each business on its own merits, says which of the good ones are on sale, and keeps a second set of lists for companies that are simply cheap and out of favor. It runs in your browser from the file you give it. There is no live data and no AI behind it.</div>' +
+    '<div><b>What it does.</b> Prism reads one screener download with a row for every listed company. It grades each business on its own merits, says which of the good ones are on sale, and keeps a second set of lists for companies that are simply cheap and out of favor. It runs in your browser from the file you give it. There is no live data, and every list and every figure is worked out with no AI.</div>' +
     '<div><b>The A-list.</b> Six tests of the business itself, with the price left out: a return on capital of at least ' + pct(C.a_roic5) + ' averaged over five years and ' + pct(C.a_roic) + ' now; a profit in each of the last ' + C.a_years + ' years; sales growing at least ' + pct(C.a_grow) + ' a year over five years, and over ten when the file has it; cash from operations of at least ' + pct(C.a_cash) + ' of reported profit; a share count growing no more than ' + pct(C.a_dil) + ' a year; and more cash than debt, or net debt of at most ' + C.a_lev + ' times EBITDA with interest covered ' + C.a_cov + ' times. A company must pass all six, and a test the file can\'t answer does not count as passed. Open any row to put a company on your A-list or take it off: your choice wins.</div>' +
     '<div><b>Banks and insurers on the A-list.</b> Debt is a lender\'s raw material and its cash flow says little, so it has six tests of its own: a return on its owners\' money of at least ' + pct(C.a_roe5) + ' over five years and ' + pct(C.a_roe) + ' now; a profit in each of the last ' + C.a_years + ' years; sales growing at least ' + pct(C.a_grow) + ' a year; a return of at least ' + pct(C.a_roa) + ' on everything it holds; a share count growing no more than ' + pct(C.a_dil) + ' a year; and owners\' money of at least ' + pct(C.a_equity) + ' of what it holds. On sale and slipping are judged as for any company, with earnings in place of cash flow and the return on the owners\' money in place of the return on capital. It has no entry ceiling. The file cannot show bad loans, deposits or reserves. Property companies are still set aside: the figure they are judged on is not in the download.</div>' +
     '<div><b>How well is it run, and how does it treat its owners.</b> Two boxes in a company\'s detail put figures to two questions about its management. The first sets the company beside the typical company of its industry in your file (the middle one, among those worth ' + money(C.size_min) + ' or more) and beside its ' + C.rivals_n + ' nearest rivals in size, or the rivals you name; "ahead" is better than two thirds of the others, "behind" better than a third or fewer, and an industry with fewer than ' + C.peer_min + ' companies is not ranked. It then shows where a year\'s cash went: back into the business, on acquisitions and other investments, to the owners, to lenders. The second shows what insiders own, the change in the share count, what was handed back and what was paid in new shares. All of it comes from one file, so it is one year and some five-year averages; none of it is a score, and none of it feeds a list.</div>' +
@@ -4245,12 +4384,13 @@ function drawHow() {
     '<div><b>Signs that a business is winning.</b> A company\'s detail has a box, "Is the business winning?", with four or five figures chosen to fit its kind of business: ' + Object.keys(KINDS).length + ' kinds, picked from the industry in your file, and you can choose another. Each figure is set against what it was a year before and marked better, worse or the same; a change inside a small allowance counts as the same. ' +
       'On the first day the figure a year before is worked out from the file\'s own growth columns. After that Prism keeps the figures of each report: ' + C.sign_keep + ' reports for a company you follow or have given a sign of your own, ' + C.sign_keep_other + ' for the rest of the A-list. You can add signs from the company\'s own report, which no download carries, and type their figures in. ' +
       'The figures are the file\'s trailing-twelve-month ones, so they move slowly, and sales growth is as reported, with acquisitions and currency in it. Prism does not add the signs up or forecast from them, and they play no part in any test, list or order.</div>' +
-    '<div><b>Research from the filings.</b> Prism reads no filing and has no AI. A research file, made outside this page by a reader working from the annual report and the proxy statement that a company files with the regulator, adds what a download cannot: who its rivals are and what their reports say of it, what its managers did with its cash over ten years, and how they pay themselves. Each finding carries the passage it rests on and a link to the filing, and a program threw away any finding whose passage was not in the filing. The ten-year figures are the company\'s own reported ones. Prism works the same without a research file. With one, it is still a reading by an AI of documents written by the company: evidence to weigh, not a verdict, and not advice.</div>' +
+    '<div><b>Research from the filings.</b> Prism reads no filing itself. A research file, made outside this page by a reader working from the annual report and the proxy statement that a company files with the regulator, adds what a download cannot: who its rivals are and what their reports say of it, what its managers did with its cash over ten years, and how they pay themselves. Each finding carries the passage it rests on and a link to the filing, and a program threw away any finding whose passage was not in the filing. The ten-year figures are the company\'s own reported ones. Prism works the same without a research file. With one, it is still a reading by an AI of documents written by the company: evidence to weigh, not a verdict, and not advice.</div>' +
     '<div><b>The premium desk.</b> A list for one particular trade: selling puts for the premium on a share that swings hard but has kept coming back, without wanting to own it. A company is on it when it passes ten tests: a share price from ' + price(C.pd_pmin) + ' to ' + price(C.pd_pmax) + ', a market value from ' + money(C.pd_cmin) + ' to ' + money(C.pd_cmax) + ', ' + sgBig(C.pd_vol) + ' shares or more traded a day, listed options, a beta of ' + C.pd_beta + ' or more, bills due this year covered ' + C.pd_cr + ' times, debt of at most ' + p0(C.pd_de) + ' of the owners\' money, more cash than debt, a share count growing no more than ' + pct(C.pd_dil) + ' a year, and cash after debt for ' + C.pd_runway + ' years at today\'s spending. The business itself is not judged. ' +
       'A file cannot show a range, so Prism says only what it can: "going sideways" when the price is within ' + pct(C.pd_drift) + ' of where it was six months ago and within ' + pct(C.pd_off) + ' of its 200-day average, "sliding" when it is down by more than both, "climbing" when it is well up. You read the chart and type the floor and the top; Prism then places each new price between them, tags a company "low in its range" when the playbook\'s three conditions hold, and says when a price falls under your floor. ' +
       'A company on the desk, or close to it, opens with a tile, "Trading and price range": the shares traded on an average day and on the day of the file, and a line for each stretch from the past year down to the day, with its low and high, where today\'s price stands between them, and the price the stretch began at. The line for the day itself is marked up or down: the change against the close of the day before, as the file gives it. A file gives a low and a high for the day and for the past year only. For a week, a month, three months and six months Prism shows the least the range can be: the lowest and the highest of the prices known to lie inside the stretch (where it began, where the shorter stretches began, the day\'s low and high, and the 20-day or 50-day average), or the year\'s own low or high when its day falls inside the stretch. A limit reads "or lower" or "or higher"; the chart has the real figure. The tile plays no part in any list. ' +
       'A second box works the sums of a put you type in: what it pays on the cash set aside, the break-even and the most it can lose. Prism has no option prices and suggests no strike. The marks come from a playbook and none is tested. These are speculative companies: a range can break, and one break can cost more than many premiums. The desk feeds no other list.</div>' +
-    '<div><b>Take it to a chat.</b> Prism has no AI. An opened company can hand itself over to one that you use: a box at the top holds a brief in plain words. It asks for a deep dive around two questions, why the company needs to exist (who pays it, what they would use instead, who keeps the profit) and why it could be compelling, with what would make that wrong; it gives the company\'s figures from your file; and it adds the questions your file points at (a price that fell after results, a quarter that turned down, a profit lifted by a tax credit, heavy stock pay). You copy it and paste it into a chat. Prism sends nothing anywhere, and the brief leaves out your verdict and notes. Nothing checks what a chat says back.</div>' +
+    '<div><b>Ask Claude.</b> On the claude.ai link, an opened company has a button that asks Claude, an AI, three things: what the company does, why its customers might not easily do without it, and the strongest reason they could. It is the one place where this page reaches outside your browser, and it does so only when you press the button, for one company. It sends who the company is (name, symbol, exchange, sector, industry, country and market value) and nothing else from your file or about you. Where the link allows it, Claude searches the web first and Prism lists the pages it found; otherwise it answers from memory. Each answer uses some of your own Claude allowance and is kept in this browser. Nothing checks what Claude writes. It changes no test, list or order, and it is not advice. The website version of Prism has no such button.</div>' +
+    '<div><b>Take it to a chat.</b> An opened company can hand itself over to an AI chat that you use: a box at the top holds a brief in plain words. It asks for a deep dive around two questions, why the company needs to exist (who pays it, what they would use instead, who keeps the profit) and why it could be compelling, with what would make that wrong; it gives the company\'s figures from your file; and it adds the questions your file points at (a price that fell after results, a quarter that turned down, a profit lifted by a tax credit, heavy stock pay). You copy it and paste it into a chat: the brief goes nowhere by itself, and it leaves out your verdict and notes. Nothing checks what a chat says back.</div>' +
     '<div><b>Two cautions a year\'s figures hide.</b> "Profit lifted by a tax credit" is shown when the tax rate is below zero in a year of profit. "Latest quarter down" is shown when operating profit fell ' + pct(C.flag_q) + ' or more in the latest quarter while the year as a whole still looks fine. Both are cautions only: they hide no row and change no test, list or order.</div>' +
     '<div><b>Rising or falling.</b> "Falling" means the price is below its 50-day average and lower than a month ago. "Rising" means it is above its 50-day average. A cheap share that is still falling often gets cheaper.</div>' +
     '<div><b>Moonshots.</b> Companies whose share could multiply. Every one must pass four tests first, because a share cannot multiply if the company does not last: a company worth ' + money(C.ms_min) + ' to ' + money(C.moon_max) + ', with no data warning (these lists reach below the smallest company asked the five questions, because a long shot is often small); ' + money(C.ms_liq) + ' changing hands on an average day at ' + price(C.ms_price) + ' a share or more; more cash than debt or spare cash coming in, and cash for ' + C.ms_runway + ' years if it spends more than it takes in; and a share count growing no more than ' + pct(C.ms_dil) + ' a year. Sales must be at least ' + money(C.ms_rev) + ', since growth on less is noise. ' +
@@ -4268,7 +4408,7 @@ function drawHow() {
     '<div><b>Where the multiple comes from.</b> On those terms each $1 a year of spare cash is worth $' + annuity(C.exp_cap, C.exp_hurdle, C.exp_gT, C.exp_N).toFixed(2) + ' today, so the ceiling is ' + annuity(C.exp_cap, C.exp_hurdle, C.exp_gT, C.exp_N).toFixed(1) + ' times the spare cash per share. Pay that, and the first year\'s cash is ' + pct(1 / annuity(C.exp_cap, C.exp_hurdle, C.exp_gT, C.exp_N)) + ' of your money; the growth on top brings the yearly return to about ' + pct(C.exp_hurdle) + '. With no growth at all the multiple would be ' + annuity(0, C.exp_hurdle, C.exp_gT, C.exp_N).toFixed(1) + '. It is a "don\'t pay more than this" line, not what the share is worth and not a forecast.</div>' +
     '<div><b>Set aside and blocked.</b> Banks, insurers and lenders are not asked the five questions, and are graded for the A-list on their own tests. Property companies need different measures and are not scored. A card network or fund manager that reports like an ordinary company is scored. Shell companies, second share classes and very small companies are left out. A scored company is kept off the five-question lists while its cash flow is negative, its debt is above ' + C.blk_lev + ' times EBITDA, its share count grew more than ' + pct(C.blk_dil) + ', or its sales fell more than ' + pct(C.blk_shrink) + '.</div>' +
     '<div><b>Data warnings.</b> Screens like this are easily fooled by figures that are too good: a cash yield above ' + pct(C.flag_fcf) + ', a P/E under ' + C.flag_pe + ', cash larger than the company, or a share count that halved or doubled. Those rows are hidden until you choose to see them. Cyclical industries lose ' + C.cyc_haircut + ' rank points on quality and price, because one good year can flatter both.</div>' +
-    '<div><b>Memory.</b> Your verdicts, A-list choices, signs, settings and scorecard stay in this browser. When you load a later file, Prism tells you which names are new on the list you are looking at. The file itself is kept only in this browser, so the page reopens where you left off.</div>' +
+    '<div><b>Memory.</b> Your verdicts, A-list choices, signs, settings and scorecard stay in this browser, and so does what Claude wrote about a company. When you load a later file, Prism tells you which names are new on the list you are looking at. The file itself is kept only in this browser, so the page reopens where you left off.</div>' +
     '<div><b>Limits.</b> Every threshold is a starting point, the A-list lines included. None has been tested against later returns, so a place on a list is a reason to read, not a prediction. The figures are one day\'s snapshot of trailing results; they can\'t show customers leaving, lawsuits, management quality or what happens next year. Sector and industry labels are the data provider\'s. This is general information for your own research, not investment advice.</div>';
 }
 
@@ -4293,6 +4433,11 @@ document.addEventListener('click', e => {
   if (sn) { const box = sn.closest('[data-signs]'), nm = box.querySelector('[data-sgname]'), up = box.querySelector('[data-sgup]').value; if (nm.value.trim()) ownAdd(sn.dataset.sgnew, nm.value, up === '' ? null : up === '1'); else nm.focus(); return; }
   if (sd) { if (sd.dataset.armed) { const a = S.own[sd.dataset.sgdel] || []; a.splice(+sd.dataset.i, 1); if (!a.length) delete S.own[sd.dataset.sgdel]; save(); compute(); } else { sd.dataset.armed = '1'; sd.textContent = 'Press again to remove it and its figures'; } return; }
   if (t.id === 'pgPrev' || t.id === 'pgNext') { S.ui.page += t.id === 'pgNext' ? 1 : -1; OPEN = null; render(); $('tblTitle').scrollIntoView({block: 'start'}); return; }
+  /* ask Claude about a company, stop a question on its way, or forget an answer (which asks twice) */
+  const ak = t.closest('[data-ask]'), ast = t.closest('[data-askstop]'), ad = t.closest('[data-askdrop]');
+  if (ak) { aboutAsk(ak.dataset.ask, !!ak.dataset.again); return; }
+  if (ast) { const c = ASKING[ast.dataset.askstop]; if (c) c.abort(); return; }
+  if (ad) { if (ad.dataset.armed) { delete ABOUT[ad.dataset.askdrop]; delete ASK_ERR[ad.dataset.askdrop]; aboutSave(); aboutPatch(ad.dataset.askdrop); } else { ad.dataset.armed = '1'; ad.textContent = 'Press again to forget it'; } return; }
   const dv = t.closest('[data-dive]');
   if (dv) { queueSet(dv.dataset.dive, !dv.dataset.off); return; }
   /* the brief for a chat: copy it (the browser's own way first, then the older one, then left selected), or save it */
@@ -4550,8 +4695,11 @@ function showFromGuide(go) {
   /* the research file kept in this browser, cleaned again as it is read back */
   try { const rs = await Promise.race([cacheGet('research'), new Promise(r => setTimeout(() => r(null), 3000))]);
     if (rs && rs.briefs) { const b = {}, at = {}; Object.keys(rs.briefs).forEach(k => { const x = cleanBrief(rs.briefs[k]); if (x) { b[x.sym] = x; if (rs.at && typeof rs.at[x.sym] === 'string') at[x.sym] = rs.at[x.sym]; } }); if (Object.keys(b).length) RESEARCH = {made: rs.made, briefs: b, at}; } } catch (e) {}
+  try { const ab = await Promise.race([cacheGet('about'), new Promise(r => setTimeout(() => r(null), 3000))]);
+    if (ab && ab.v === 1 && ab.by && typeof ab.by === 'object') Object.keys(ab.by).slice(0, 600).forEach(k => { const a = SYMOK.test(k) ? cleanAbout(ab.by[k]) : null; if (a) ABOUT[k] = a; }); } catch (e) {}
   compute();
   if (SHOW) showFromGuide(SHOW);
+  askStart();       /* on the claude.ai link: the way to ask Claude about a company */
   deskStart();      /* on the claude.ai link: the queue and the research kept in the reader's private part of the store */
 })();
 (async () => { try { DL = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { DL = null; } })();

@@ -15,7 +15,7 @@ no AI behind it; every number is computed in the browser by the engine in `index
 | `tools/cheatsheet.js`, `tools/cheatsheet.css` | Builds Prism's two-page cheat sheet as a PDF (see "The cheat sheet" under Prism). Not part of the checks or the workflow. |
 | `tools/guide-pdf.js`, `tools/guide-print.css` | Prints a guide as a PDF, from the guide's own lessons (see "A guide on paper" under "The guides"). Not part of the checks or the workflow. |
 | `tests/check-rules.js` | Checks against hand-worked answers, a scan for typed-in rule figures, checks that the guide names only what is on the page, and checks that every line of the answers has its note (125 in all). Run `node tests/check-rules.js` after any change to the engine, the rules, or a name on the page. |
-| `tests/check-prism.js` | Prism's engine checks on invented companies, and checks that Prism's guide names only what is on the page, and checks of the research tools (891 in all). Run `node tests/check-prism.js` after any change to Prism's engine or to a name on its page. |
+| `tests/check-prism.js` | Prism's engine checks on invented companies, and checks that Prism's guide names only what is on the page, and checks of the research tools (938 in all). Run `node tests/check-prism.js` after any change to Prism's engine or to a name on its page. |
 
 Inside `index.html`:
 - `<script id="engine">` holds all calculations: the `RULES` block (every tax and Social Security
@@ -80,7 +80,10 @@ publication date, generated from `RULES`.
 - Never commit personal plans, reports, PDFs, CSVs or screenshots (`.gitignore` blocks them).
 - The built-in example is the fictional sample couple "Dan and Linda". Keep real users'
   names and numbers out of the code, tests, commits and this file.
-- User inputs stay in the browser (localStorage) and in files the user downloads. Nothing is sent anywhere.
+- User inputs stay in the browser (localStorage) and in files the user downloads. Nothing leaves the browser by
+  itself. What does leave is what the reader sends by his own tap, on the claude.ai link only: an encrypted online
+  copy, Prism's queue for a Deeper dive (kept in his private part of the link's store), and the question behind
+  Prism's "Ask Claude", which says who one company is and nothing about him.
 
 ## Writing and design
 
@@ -164,7 +167,8 @@ tutorial. He then asked for a similar one for Prism, and said Open This First's 
     2026-12-02), the five questions, the nine named lists, moonshots (rewritten 2026-12-05: five ways in, the
     box "Is it a moonshot?" and what a double would take; and again on 2026-12-29: six ways in, the smaller
     companies, "Why it is here", "If things go worse", and the tag "New"),
-    whether the management is any good, what its filings say, how to dig further with an AI chat (added
+    whether the management is any good, what a company does and who needs it (the button "Ask Claude", added
+    2026-12-29), what its filings say, how to dig further with an AI chat (added
     2026-11-28; since 2026-12-29 it explains the brief's two questions), why a company isn't listed; then "A company's page,
     line by line" (what each of the six tests asks, the lines of "Is the price low?" and "Is the business
     slipping?", the lines of "What is the price counting on?", the figures behind the five questions), which the
@@ -227,8 +231,9 @@ tutorial. He then asked for a similar one for Prism, and said Open This First's 
   - Prism's came to 20 US Letter pages (sent 2026-11-24), and to more once it had the two lessons on the price box
     (sent again 2026-11-28), the lessons on the chat and on the premium desk (2026-12-01) and the steps on the
     tile "Trading and price range" (2026-12-02: 28 lessons, 28 pages; again on 2026-12-03 with the mark for the
-    day; on 2026-12-05 with the moonshot lesson rewritten: 29 pages; and on 2026-12-29 after a company's page was
-    laid out again: 28 lessons, 31 pages). Runway's came to 17 once it had its
+    day; on 2026-12-05 with the moonshot lesson rewritten: 29 pages; on 2026-12-29 after a company's page was
+    laid out again: 28 lessons, 31 pages; and later that day with the lesson on "Ask Claude": 29 lessons, 32
+    pages). Runway's came to 17 once it had its
     line-by-line part (sent 2026-11-25).
   - Offered and not built: a two-page cheat sheet for Runway, like Prism's.
   - The PDF is never committed. **He keeps the copy he was sent: after a change to the guide that matters to a
@@ -241,11 +246,12 @@ A stock screener that runs on a file the user brings: one whole-market screener 
 per stock). It grades each business on its own merits (the A-list), says which A-list companies are on sale, and
 keeps a put desk, a moonshot list and a scorecard. Its original part asks every company five separate questions
 (cheap and out of favor), builds nine named shortlists, and works out what growth today's price implies. Same page
-format as the other tools; no AI, no live data.
+format as the other tools; no live data, and every list and every figure is worked out with no AI. One button, on
+the claude.ai link only, asks an AI a question when the reader taps it: see "Ask Claude" below.
 
 - **Never commit screener data or results from the owner's data.** The download is licensed to the owner. The
   built-in example is generated in the page (`exampleData`): invented companies whose symbols end in `.X`.
-  `tests/check-prism.js` (891 checks) also uses invented companies. `.gitignore` blocks `*.csv`, `*.xlsx`, `*.tsv`.
+  `tests/check-prism.js` (938 checks) also uses invented companies. `.gitignore` blocks `*.csv`, `*.xlsx`, `*.tsv`.
 - **It lists companies to research. It never recommends.** Keep that wording, and keep "not advice" in view.
 - `<script id="engine">` is pure (no page references; the test asserts it). Main pieces: `FIELDS` (columns and
   header spellings), `mapTable`, `run` (lanes, share classes, sector percentiles, the five questions, blocks, data
@@ -638,7 +644,7 @@ format as the other tools; no AI, no live data.
   treat their owners). When told that the reading needs AI and that Prism's page has none, he answered: "Let us
   firstly make it a solution that only I ... will use. That takes care of the AI problem for now. So yes go ahead
   with the build. And I think you can build both halves."
-  - **The shape.** Prism's page still has no AI and works without research. The reading is done by Claude in a
+  - **The shape.** Prism's page reads no filing and works without research. The reading is done by Claude in a
     session of his, and comes back as a research file that the page only displays. Three steps, each a tool:
     1. `edgar.js fetch <reading list>` fetches from the regulator's EDGAR system the latest annual report and proxy
        statement, cuts out the parts worth reading (business, risk factors, the year's discussion; pay, the pay
@@ -842,8 +848,9 @@ format as the other tools; no AI, no live data.
   memberships, the three parts of the signs: `track`, `kind`, `own`, `rivals`, his own choice of companies to
   set a company beside, `myp`, the prices of his own for a company, `rng`, his own range for a company on the premium
   desk, `puts`, a put he is weighing, `noCountry`, the countries he leaves out, and `queue` with `qd`, the companies waiting to be read; `v: 2` marks state saved since the A-list
-  became the opening view); IndexedDB `prism` keeps the last file in that browser only, and the research with the
-  mark of each brief that came from the store (`RESEARCH.at`); `ftol-summary-prism` feeds the home page. The vault copy holds the same things except the file: the scorecard carries entry prices and the
+  became the opening view); IndexedDB `prism` keeps the last file in that browser only, the research with the
+  mark of each brief that came from the store (`RESEARCH.at`), and what Claude wrote about a company at his tap
+  (key `about`, see "Ask Claude"); `ftol-summary-prism` feeds the home page. The vault copy holds the same things except the file: the scorecard carries entry prices and the
   last prices of the large companies, and the record of signs a few figures per report for the A-list and the
   followed companies. On the owner's file the saved state is about 90 KB on the first day (the scorecard is two
   thirds of it) and the record of signs grows to about 50 KB.
@@ -868,7 +875,7 @@ format as the other tools; no AI, no live data.
   "a moron's guide to Prism". It is a two-page US Letter PDF. Page 1 is the lists: what to do with each new file,
   Show, Order, what counts, the tags. Page 2 is one company: a row, the boxes inside (in the order they keep on
   every list, with the line that the list's own box is the open one), verdicts and how to note a put, further
-  down the page, "Past what a file can say" (the chat first, with its two questions, then the Deeper dive),
+  down the page, "Past what a file can say" (Ask Claude and the chat in one paragraph, then the Deeper dive),
   saving, three things to remember.
   - `node tools/cheatsheet.js <out.pdf>` builds it, with Playwright. It stops if a name on the sheet is not on
     Prism's page, if a list, an order or a verdict has no line on the sheet, or if the text no longer fits two
@@ -878,7 +885,8 @@ format as the other tools; no AI, no live data.
   - **He keeps the copy he was sent. When a name, a list, an order or the way research is asked for changes,
     build it again and send him the new one.** (Last sent 2026-12-29, when a company's page was laid out again, the
     moonshot list gained its sixth way and the brief its two questions. Page 2 was full: the line for "Is it a
-    moonshot?" went in, and "Ways in", the two marks under each way and a few words elsewhere came out.)
+    moonshot?" went in, and "Ways in", the two marks under each way and a few words elsewhere came out. Sent
+    again the same day with "Ask Claude": it went in, and what the brief asks came out.)
   - Keep it to two pages: when a line goes in, another comes out. The guide teaches; the sheet only reminds.
 - Not built yet (ask the owner): scoring property companies (the figure they are judged on, funds from
   operations, is an empty column in the download), asking banks the five questions, ten-year divergence, adjusting for
@@ -959,6 +967,8 @@ format as the other tools; no AI, no live data.
   1. **Prism, from the file, at no cost:** everything a file can say, and the questions it cannot answer.
   2. **A chat of his own** (ChatGPT, Claude): the digging, and his conclusions. Unchecked.
   3. **Deeper dive:** for the few companies he wants on record in Prism, with every passage checked.
+  Since 2026-12-29 there is a step before the chat, on the claude.ai link: **Ask Claude**, a few lines on what the
+  company does and who needs it, in a minute and on the page (its own bullet, below).
   - **The box.** "Take it to a chat" is a fold at the top of an opened company, right under the Deeper dive line:
     the two are the two ways on from what a file can say. It holds a brief in plain text, with "Copy the brief" (the
     browser's clipboard, then the older way, then the text left selected: a claude.ai page may not be allowed the
@@ -994,8 +1004,8 @@ format as the other tools; no AI, no live data.
     question's "strongest fact against your answer" and the ninth question keep the other side in. The brief
     still asks for no recommendation, price target or fair value, and the guide says "The case, not a verdict".
   - **Rules** (checks hold them): the brief leaves out his verdict, his notes and his own signs; it asks for no
-    recommendation, no price target and no fair value (what he asks the chat next is his business); the page sends
-    nothing anywhere, he carries the text over himself; the note says that nothing checks what a chat says. It is
+    recommendation, no price target and no fair value (what he asks the chat next is his business); the brief
+    goes nowhere by itself, he carries the text over himself; the note says that nothing checks what a chat says. It is
     one company at a time and stays that way: the provider's terms allow snippets, not the file.
   - Typing a price of his own brings the brief up to date as well (`pricePatch`).
   - A brief now has nine to thirteen questions. On the example it runs from about 5,900 to 8,500 characters (on
@@ -1010,6 +1020,67 @@ format as the other tools; no AI, no live data.
     weak spot would change the mark of about 15 A-list companies, so it waits for his word.
   - Offered and not built: the reading's findings, where a company was read, added to its brief; a brief for a
     company he owns that asks what has changed since he bought.
+- **Ask Claude (`askBox`, `askPrompt`, `askParse`, `cleanAbout`, `aboutAsk`, `askStart`; `ABOUT`, `ASK`).** On
+  2026-12-29, the day the brief got his two questions, he wrote: "Why don't we enrich it by connecting to AI? From
+  here through an API or send it back to Claude chat? I would like a short summary about the company, what makes
+  it (potentially) indispensable..." The first of his two routes exists, and needs no API key: on the claude.ai
+  link a page may ask Claude itself, on the reader's own Claude account (the `sample` capability), and where the
+  link offers it Claude may search the web first and hand back the pages it found. So:
+  - **The button.** An opened company has **Ask Claude** right under its name and its cautions, above the Deeper
+    dive line. One tap asks one question about one company. The answer opens in a box, "Why does it need to
+    exist?", with three short parts ("What it does", "Why its customers might not do without it", "What could
+    change that"), the pages Claude found as links, and a line that says an AI wrote it, that nothing checked it
+    and that it is not advice. **Ask again** asks afresh. **Forget it**, pressed twice, removes the answer.
+  - **It is the one place where Prism's page reaches outside the browser**, and the page, its notes, "How this
+    works" and the guide say so. Everything else is as it was: every list and every figure is worked out with no
+    AI, and Prism works the same where there is nobody to ask. The standalone site, and a page opened outside
+    claude.ai, show nothing (a hidden mark keeps the place). On the made-up companies the button is switched off.
+  - **Rules** (checks hold them):
+    - Claude is asked only at his tap, one company at a time: never as the page loads, never for a whole list,
+      never again by itself after a failure. `aboutAsk` is called from the click handler and nowhere else.
+    - What is sent is who the company is and nothing else: its name, symbol, exchange, sector, industry, country
+      and market value. No other figure from the file (the provider's terms; and a search passes words on to a
+      search engine). Nothing of his: no verdict, note, sign or price of his own.
+    - The answer is text from elsewhere. It is asked for as four labelled lines (`SURE`, `DOES`, `NEEDED`,
+      `AGAINST`) and read by the page (`askParse`). Only the shapes the page knows are kept (`cleanAbout`), each
+      no longer than it may be, when the answer arrives and again when it is read back from the browser. Every
+      word is escaped, and a link is made only to an `https://` address.
+    - Claude is told not to guess: it answers `SURE: no` when it does not recognise the company, and the box
+      then says only that. "Partly" gives the tag "Partly sure". The question asks for no figures, no view of the
+      shares, no price, forecast or rating, and an answer that reads like advice all the same (`ASK_ADVICE`) is
+      not kept.
+    - It feeds no test, list, order or brief: a check holds that nothing outside its own part reads `ABOUT`, and
+      that the engine knows nothing of it.
+    - A "no" to Claude's consent question (`not_granted`) switches the button off for the visit, with a line that
+      says why. Each other failure has one plain sentence (`ASK_SAYS`, `ASK_GONE`). There is no timer and no
+      retry: **Stop** ends a wait.
+  - **Where answers are kept.** In this browser's IndexedDB, key `about`: `{v, by: {SYMBOL: {at, n, sure, does,
+    need, against, src}}}`, the oldest dropped beyond 500. Not in `prism-v1`, so not in the encrypted copy and
+    not on his other device: an answer costs one tap to get again. `n` is the company's name on the day it was
+    asked; if the symbol later belongs to another company, the box says whom the answer was about.
+  - **What it costs him.** Each answer uses his own Claude allowance, as a message in a chat would, and more when
+    Claude searches. The first use in a visit asks his consent. He was told, and the note (`HELP.ask`) says it.
+  - **The capability.** The collection link declares `sample: {webSearch: true}` beside `downloads`, `db` and
+    `user`. It was declared on 2026-12-29 before the page that uses it was published, as the platform asks.
+    **Keep all four on every publish.** The page calls `claude.use('sample')` once as it loads, which asks
+    nothing and costs nothing, reads `limits()` to learn whether a search is offered (`ASK_WEB`), and passes
+    `webSearch: true` only then. With no pages handed back, the box says "It named no sources, so read it as
+    written from memory".
+  - **Not tested against the real Claude.** A session cannot open claude.ai. Every test ran against a stand-in
+    written to the capability's published contract: the answer in its three parts, hostile text shown as text,
+    https links only, a reload, Ask again, Forget it, "no", a refused consent, a rate limit, a reply in the
+    wrong form, advice, Stop, and a link with no search. **His first tap is the first real call.** If a real
+    reply does not come in the four lines, the page says "did not come in the form Prism asked for" and keeps
+    nothing: look at `askPrompt` and `askParse` first.
+  - **On a phone** the "?" of the line stands beside its button, and the Deeper dive line was changed to match,
+    so that each of the two lines takes two rows and not three.
+  - Left as they were: "Take it to a chat" and the Deeper dive. The three stand in this order at the top of a
+    company: a few lines in a minute, the filings read and checked, his own questions in a chat.
+  - Offered and not built: a link that opens a Claude chat with the brief already typed (his second route; it
+    could not be tried from a session); asking about a whole list at once (it would spend his allowance without
+    his tap); keeping the answers online for his other device; the button on the standalone site (it would need
+    an API key in the page, where a key must never be); an answer that also draws on a Deeper dive's findings;
+    the brief's second question, why a company could be compelling, answered on the page.
 - **The premium desk (`premOf`, `trendRead`, `entryRead`, `putSums`; `premBox`, `putBox`, `PD`, `S.rng`, `S.puts`).**
   On 2026-12-01 he brought a four-page playbook, made in a chat with another AI, and asked: "Can you add this as one
   of the functionalities?" The background, in his words: he has "made decent money" on the options of one volatile
@@ -1164,7 +1235,9 @@ command also copies the two guide snippets (see "The guides").
   too old, not that the passphrase is wrong. A copy still over 250,000 characters is refused with a plain message
   that points to the encrypted file, which has no limit. All three artifacts must carry the same snippet, or a
   file saved by one page will not open in another: republish all of them when the snippet changes.
-- Both artifacts declare `capabilities: {downloads: true, db: {}, user: {}}`; keep all three on redeploys.
+- Both artifacts declare `capabilities: {downloads: true, db: {}, user: {}}`; keep all three on redeploys. The
+  collection link declares a fourth since 2026-12-29, `sample: {webSearch: true}`, for Prism's "Ask Claude": keep
+  it too.
   Each artifact has its own store, so Runway versions and Open This First versions are kept separately.
 - On the standalone site there is no online store: only encrypted files are offered.
 
@@ -1182,7 +1255,8 @@ section). The encrypted copy still includes Open This First's answers.
   `files: {"runway.html": "_artifact/runway.html", "runway-guide.html": "_artifact/runway-guide.html",
   "open-this-first.html": "_artifact/open-this-first.html", "prism.html": "_artifact/prism.html",
   "prism-guide.html": "_artifact/prism-guide.html"}` and
-  `capabilities: {downloads: true, db: {}, user: {}}`. The two single-tool links above are the earlier homes;
+  `capabilities: {downloads: true, db: {}, user: {}, sample: {webSearch: true}}`. The two single-tool links above
+  are the earlier homes;
   keep them working until the owner says the collection link has replaced them.
 - **To publish it with the `claude-artifacts` tools** (some sessions have these and no Artifact tool; first done on
   2026-12-29, the collection's 34th version). `get_artifact` on the link gives the live version. `list_files`
@@ -1190,7 +1264,7 @@ section). The encrypted copy still includes Open This First's answers.
   a page that did not change has the same hash, which also shows that nobody else changed the artifact. Then
   `publish_files` with `mode: "patch"`, the `slug`, that `base_version`, and **only the files that changed**
   (`as`: the served name, such as `prism.html`; `path`: the built file in `_artifact/`). The other files and the
-  three capabilities are kept; the result lists the capabilities, so check them. The artifact's `index.html` is
+  capabilities are kept; the result lists the capabilities, so check them. The artifact's `index.html` is
   the home page inside the few lines of document the Artifact tool wrapped it in. So when `home/index.html`
   changes, read the live `index.html`, keep everything up to and including `<body>`, put the new home page
   after it, close with `</body></html>`, and publish that file as `index.html`.

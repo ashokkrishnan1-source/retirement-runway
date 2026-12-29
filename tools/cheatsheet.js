@@ -190,7 +190,7 @@ const further = '<dl class="pairs wide">' +
   '<dt>' + k('Look up any stock') + '</dt><dd>Why a company is not on a list.</dd>' +
   '<dt>' + k('Scorecard: how the lists have done') + '</dt><dd>Each list against the typical large company. Price only.</dd></dl>';
 const research =
-  '<p class="fine"><b>Quick, no extra cost:</b> ' + k('Take it to a chat') + ', at the top of a company. ' + k('Copy the brief') + ' into ChatGPT or Claude. It asks why the company needs to exist, and the case for and against. Unchecked: ask for sources.</p>' +
+  '<p class="fine"><b>In a minute:</b> ' + k('Ask Claude') + ', under the company\'s name (claude.ai link only). <b>Your own questions:</b> ' + k('Take it to a chat') + ', then ' + k('Copy the brief') + ' into a chat. Both unchecked: open the sources.</p>' +
   '<ol class="mini">' +
   '<li><b>Checked, and kept in Prism:</b> press ' + k('Deeper dive') + ' to queue it.</li>' +
   '<li>In a Claude Code session for these tools, say "read my queue": about 15 minutes and $0.50 to $1 a company.</li></ol>' +
